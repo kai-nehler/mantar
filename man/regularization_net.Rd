@@ -27,7 +27,7 @@ regularization_net(
   ordered = FALSE,
   missing_handling = "two-step-em",
   nimp = 20,
-  imp_method = "pmm",
+  imp_method = NULL,
   ...
 )
 }
@@ -68,13 +68,11 @@ this setting. Note that in the presence of missing data, the means of the
 scaled raw data are not necessarily zero. Ignored otherwise.}
 
 \item{network_vars}{Optional character or numeric vector specifying the variables
-in the data set or matrix that are used for network estimation. Default is \code{NULL},
-which means that all variables are used.}
+in the data set or matrix that are used for network estimation. When \code{data} is
+used, all selected variables must be numeric or ordered factors. Default is
+\code{NULL}, which means that all variables are used.}
 
-\item{auxiliary_vars}{Optional character or numeric vector specifying variables
-in the data set that are used as auxiliary variables for correlation estimation
-and missing-data handling, but are not included in the network estimation.
-Default is \code{NULL}, which means that no auxiliary variables are used.}
+\item{auxiliary_vars}{…}
 
 \item{n_calc}{Character string specifying how the effective sample size is
 determined. When \code{data} are provided, it controls how the observation counts
@@ -126,30 +124,13 @@ regularization process?}
 
 \item{gamma}{Optional user-specified vector of gamma values.}
 
-\item{ordered}{Logical vector indicating which variables in \code{data} are
-treated as ordered (ordinal). Only used when \code{data} is provided. If a single
-logical value is supplied, it is recycled to the length of \code{data}.}
+\item{ordered}{…}
 
-\item{missing_handling}{Character string specifying how correlations are
-estimated from the \code{data} input in the presence of missing values. Possible
-values are:
-\describe{
-\item{\code{"two-step-em"}}{Uses a classical EM algorithm to estimate the
-correlation matrix from \code{data}.}
-\item{\code{"stacked-mi"}}{Uses stacked multiple imputation to estimate the
-correlation matrix from \code{data}.}
-\item{\code{"pairwise"}}{Uses pairwise deletion to compute correlations from
-\code{data}.}
-\item{\code{"listwise"}}{Uses listwise deletion to compute correlations from
-\code{data}.}
-}}
+\item{missing_handling}{…}
 
-\item{nimp}{Number of imputations (default: 20) to be used when
-\code{missing_handling = "stacked-mi"}.}
+\item{nimp}{…}
 
-\item{imp_method}{Character string specifying the imputation method to be
-used when \code{missing_handling = "stacked-mi"} (default: \code{"pmm"} - predictive
-mean matching).}
+\item{imp_method}{…}
 
 \item{...}{Further arguments passed to internal functions.}
 }
@@ -279,16 +260,15 @@ explicitly.
 
 \strong{Missing Handling}
 
-To handle missing data, the function offers two approaches: a two-step expectation-maximization
-(EM) algorithm and stacked multiple imputation. According to simulations by \insertCite{nehler.2025;textual}{mantar},
-stacked multiple imputation performs reliably across a range of sample sizes. In contrast,
-the two-step EM algorithm provides accurate results primarily when the sample size is large relative
-to the amount of missingness and network complexity - but may still be preferred in such cases due
-to its much faster runtime.
-Currently, the function only supports variables that are directly included in the network analysis;
-auxiliary variables for missing handling are not yet supported. During imputation, all variables
-are imputed by default using predictive mean matching \insertCite{@see e.g., @vanbuuren.2018}{mantar},
-with all other variables in the data set serving as predictors.
+Correlations are estimated with \code{\link[=cor_calc]{cor_calc()}}, which also handles missing
+values; see its documentation for the available methods, the treatment of
+ordered, binary and auxiliary variables, and the default imputation methods.
+According to simulations by \insertCite{nehler.2026;textual}{mantar},
+stacked multiple imputation performs reliably across a range of sample sizes.
+In contrast, the two-step EM algorithm provides accurate results primarily
+when the sample size is large relative to the amount of missingness and
+network complexity - but may still be preferred in such cases due to its much
+faster runtime.
 }
 \examples{
 # Estimate regularized network from full data set

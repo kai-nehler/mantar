@@ -10,7 +10,7 @@
 #' correlation matrix is to be computed. May include missing values. Variables
 #' selected in `network_vars` must be numeric or ordered factors; variables
 #' selected in `auxiliary_vars` may also be unordered factors or character
-#' vectors (see Details).
+#' vectors (see Details in [cor_calc()]).
 #' @param ordered Logical vector indicating whether each variable in
 #' `network_vars` should be treated as ordered categorical when computing the
 #' correlation matrix. If a single logical value is supplied, it is recycled to
@@ -45,8 +45,9 @@
 #' `missing_handling = "stacked-mi"`.
 #' @param imp_method Optional character vector specifying the imputation method
 #' for each variable when `missing_handling = "stacked-mi"`. Default is `NULL`,
-#' which uses the defaults of [mice::mice()]: predictive mean matching (`"pmm"`)
-#' for numeric variables (including ordered factors, which are converted to
+#' which uses the defaults of [mice::mice()]: predictive mean matching (`"pmm"`;
+#' \insertCite{@see e.g., @vanbuuren.2018}{mantar}) for numeric variables
+#' (including ordered factors, which are converted to
 #' integer scores), logistic regression (`"logreg"`) for factors with two
 #' levels and multinomial logistic regression (`"polyreg"`) for factors with
 #' more than two levels. If supplied, `imp_method` must contain one entry per
@@ -113,6 +114,11 @@
 #'                       stored in `imputed_data$method`.}
 #'   \item{args}{List of settings used in the correlation estimation.}
 #' }
+#'
+#' @references
+#' \insertAllCited{}
+#'
+#'
 #' @export
 #'
 #' @examples

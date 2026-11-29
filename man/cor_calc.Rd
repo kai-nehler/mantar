@@ -11,28 +11,36 @@ cor_calc(
   auxiliary_vars = NULL,
   missing_handling = "two-step-em",
   nimp = 20,
-  imp_method = "pmm",
+  imp_method = NULL,
   maxit = 10,
   ...
 )
 }
 \arguments{
 \item{data}{Data frame or matrix containing the variables for which the
-correlation matrix is to be computed. May include missing values.}
+correlation matrix is to be computed. May include missing values. Variables
+selected in \code{network_vars} must be numeric or ordered factors; variables
+selected in \code{auxiliary_vars} may also be unordered factors or character
+vectors (see Details in \code{\link[=cor_calc]{cor_calc()}}).}
 
-\item{ordered}{Logical vector indicating whether each variable in \code{data}
-should be treated as ordered categorical when computing the correlation
-matrix. If a single logical value is supplied, it is recycled to all
-variables.}
+\item{ordered}{Logical vector indicating whether each variable in
+\code{network_vars} should be treated as ordered categorical when computing the
+correlation matrix. If a single logical value is supplied, it is recycled to
+all network variables. \code{ordered} only affects the correlation type, not the
+imputation; how variables are imputed depends on their class and on
+\code{imp_method} (see Details).}
 
 \item{network_vars}{Optional character or numeric vector specifying the variables
 for which the correlation matrix is returned, typically the variables used in
-subsequent network estimation. Default is \code{NULL}, which means that all variables
-are included.}
+subsequent network estimation. All selected variables must be numeric or
+ordered factors. Default is \code{NULL}, which means that all variables in the
+provided data are included.}
 
 \item{auxiliary_vars}{Optional character or numeric vector specifying variables
-in the data set that are additionally used for correlation estimation and
-missing-data handling, but are not included in the returned correlation matrix.
+in the data set that are additionally used for missing-data handling, but are
+not included in the returned correlation matrix. Can only be used together
+with \code{network_vars}, when at least one network variable contains missing
+values, and with \code{missing_handling = "two-step-em"} or \code{"stacked-mi"}.
 Default is \code{NULL}, which means that no auxiliary variables are used.}
 
 \item{missing_handling}{Character string specifying how the correlation
@@ -52,27 +60,43 @@ correlation matrix from \code{data}.}
 \item{nimp}{Number of imputations (default: 20) to be used when
 \code{missing_handling = "stacked-mi"}.}
 
-\item{imp_method}{Character string specifying the imputation method to be
-used when \code{missing_handling = "stacked-mi"} (default: \code{"pmm"} - predictive
-mean matching).}
+\item{imp_method}{Optional character vector specifying the imputation method
+for each variable when \code{missing_handling = "stacked-mi"}. Default is \code{NULL},
+which uses the defaults of \code{\link[mice:mice]{mice::mice()}}: predictive mean matching (\code{"pmm"})
+for numeric variables (including ordered factors, which are converted to
+integer scores), logistic regression (\code{"logreg"}) for factors with two
+levels and multinomial logistic regression (\code{"polyreg"}) for factors with
+more than two levels. If supplied, \code{imp_method} must contain one entry per
+variable in \code{c(network_vars, auxiliary_vars)}, in this order. Entries for
+fully observed variables are ignored. To impute an ordinal variable (numeric
+or ordered factor) as ordered categorical instead of with \code{"pmm"}, set its
+entry to \code{"polr"} (proportional odds model). See
+\code{\link[mice:mice]{mice::mice()}} for further methods. Note that \pkg{mice} does not check every
+method against the variable type; for example, \code{"pmm"} applied to an
+unordered factor treats its categories as ordered.}
 
 \item{maxit}{Maximum number of iterations for the imputation algorithm when
 \code{missing_handling = "stacked-mi"} (default: 10).}
 
-\item{...}{Further arguments passed to internal functions.}
+\item{...}{Further arguments passed to internal functions. When
+\code{missing_handling = "stacked-mi"}, these are passed on to \code{\link[mice:mice]{mice::mice()}}
+(e.g., \code{seed} or \code{printFlag}).}
 }
 \value{
 A list containing:
 \describe{
-\item{mat}{Estimated correlation matrix.}
-\item{means}{Vector of estimated means. If any variable is treated as ordered,
-means is returned as NULL.}
+\item{mat}{Estimated correlation matrix of the network variables.}
+\item{means}{Vector of estimated means of the network variables. If any
+network variable is treated as ordered, \code{means} is returned
+as \code{NULL}.}
 \item{cor_method}{A matrix indicating the correlation method used for each
-variable pair.}
+pair of network variables.}
 \item{imputed_data}{Imputed datasets used for estimation. For
 \code{missing_handling = "stacked-mi"}, the imputed data
 are returned as a \code{mids} object from the \pkg{mice}
-package; otherwise \code{NULL}}
+package (including the auxiliary variables); otherwise
+\code{NULL}. The imputation methods actually used are
+stored in \code{imputed_data$method}.}
 \item{args}{List of settings used in the correlation estimation.}
 }
 }
@@ -82,18 +106,40 @@ values through several missing-data handling strategies. Supports different
 correlation types based on whether variables are treated as ordered.
 }
 \details{
-Correlations are computed pairwise:
+Correlations between the network variables are computed pairwise, depending
+on \code{ordered}:
 \itemize{
 \item Polychoric correlations for two ordered variables,
 \item Polyserial correlations for one ordered and one continuous variable,
 \item Pearson correlations for two continuous variables.
 }
 
-Treating variables as ordered requires the missing handling method to be either
-\code{"stacked-mi"} or \code{"listwise"}
+Ordered factors (network or auxiliary variables) are converted to integer
+scores 1, ..., k following the order of their levels, so the levels must be
+in the intended order. Unordered categorical variables cannot be used as
+network variables.
 
-Means are computed whenever Pearson correlations are used. If any variable
-is treated as ordered, \code{means} is returned as NULL.
+Binary network variables can be treated as ordered, which yields tetrachoric
+and biserial correlations. As partial correlation networks assume (latent)
+continuous variables, a warning is issued for binary network variables; for
+purely binary data, an Ising model is usually more appropriate.
+
+Setting \code{ordered = TRUE} for any network variable requires the missing
+handling method to be either \code{"stacked-mi"} or \code{"listwise"}, unless the
+network variables are fully observed. Whether a network variable is treated
+as ordered depends only on \code{ordered}, not on its class: an ordered factor
+with \code{ordered = FALSE} enters the correlation matrix as continuous scores.
+
+Means are computed whenever all network variables are treated as continuous.
+If any network variable is treated as ordered, \code{means} is returned as \code{NULL}.
+
+Auxiliary variables are only used to improve the handling of missing values
+in the network variables and do not enter the returned correlation matrix.
+They are not standardized. With \code{missing_handling = "two-step-em"}, they are
+included in the joint EM estimation and must therefore be numeric or ordered
+factors; both are treated as continuous. With \code{missing_handling = "stacked-mi"},
+they are used as predictors in the imputation models and may additionally be
+unordered categorical variables stored as factors or character vectors (converted to factors).
 }
 \examples{
 # Estimate correlation matrix from full data set

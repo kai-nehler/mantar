@@ -6,6 +6,9 @@
 #' The selected regression coefficients are subsequently combined into partial
 #' correlations to form the final network.
 #'
+#' @inheritParams cor_calc
+#' @inheritParams regularization_net
+#'
 #' @param data Optional raw data matrix or data frame containing the variables
 #' to be included in the network. May include missing values. If `data` is not
 #' provided (`NULL`), a covariance or correlation matrix must be supplied in `mat`.
@@ -18,13 +21,6 @@
 #' included in the network. Used only when `data` is `NULL`. If both `data` and
 #' `mat` are supplied, `mat` is ignored. When `mat` is used, `ns` must also be
 #' provided.
-#' @param network_vars Optional character or numeric vector specifying the variables
-#' in the data set or matrix that are used for network estimation. Default is `NULL`,
-#' which means that all variables are used.
-#' @param auxiliary_vars Optional character or numeric vector specifying variables
-#' in the data set that are used as auxiliary variables for correlation estimation
-#' and missing-data handling, but are not included in the network estimation.
-#' Default is `NULL`, which means that no auxiliary variables are used.
 #' @param n_calc Character string specifying how per-variable sample sizes for
 #' node-wise regression models are computed when `ns` is not supplied. If `ns`
 #' is provided, its values are used directly and `n_calc` is ignored. Possible
@@ -43,9 +39,6 @@
 #' }
 #' @param ic_type Type of information criterion to compute for model selection in
 #' the node-wise regression models. Options are `bic` (default), `aic`, `aicc`.
-#' @param ordered Logical vector indicating whether each variable in `data`
-#' should be treated as ordered categorical. Only used when `data` is provided.
-#' If a single logical value is supplied, it is recycled to all variables.
 #' @param pcor_merge_rule Character string specifying how regression weights
 #' from the node-wise models are merged into partial correlations. Possible
 #' values are:
@@ -57,24 +50,6 @@
 #'   the partial correlation if the corresponding regression in the other
 #'   direction is not included in the final model.}
 #' }
-#' @param missing_handling Character string specifying how correlations are
-#' estimated from the `data` input in the presence of missing values. Possible
-#' values are:
-#' \describe{
-#'   \item{`"two-step-em"`}{Uses a classical EM algorithm to estimate the
-#'   correlation matrix from `data`.}
-#'   \item{`"stacked-mi"`}{Uses stacked multiple imputation to estimate the
-#'   correlation matrix from `data`.}
-#'   \item{`"pairwise"`}{Uses pairwise deletion to compute correlations from
-#'   `data`.}
-#'   \item{`"listwise"`}{Uses listwise deletion to compute correlations from
-#'   `data`.}
-#' }
-#' @param nimp Number of imputations (default: 20) to be used when
-#' `missing_handling = "stacked-mi"`.
-#' @param imp_method Character string specifying the imputation method to be
-#' used when `missing_handling = "stacked-mi"` (default: `"pmm"` - predictive
-#' mean matching).
 #' @param ... Further arguments passed to internal functions.
 #'
 #' @details
@@ -116,12 +91,15 @@
 #'
 #' \strong{Missing Handling}
 #'
-#' To handle missing data, the function offers two approaches: a two-step expectation-maximization (EM) algorithm and stacked multiple imputation.
-#' According to simulations by \insertCite{nehler.2026;textual}{mantar}, stacked multiple imputation performs reliably across a range of sample sizes.
-#' In contrast, the two-step EM algorithm provides accurate results primarily when the sample size is large relative to the amount of missingness and network complexity - but may still be preferred in such cases due to its much faster runtime.
-#'
-#' Currently, the function only supports variables that are directly included in the network analysis; auxiliary variables for missing handling are not yet supported.
-#' During imputation, all variables are imputed by default using predictive mean matching \insertCite{@see e.g., @vanbuuren.2018}{mantar}, with all other variables in the data set serving as predictors.
+#' Correlations are estimated with [cor_calc()], which also handles missing
+#' values; see its documentation for the available methods, the treatment of
+#' ordered, binary and auxiliary variables, and the default imputation methods.
+#' According to simulations by \insertCite{nehler.2026;textual}{mantar},
+#' stacked multiple imputation performs reliably across a range of sample sizes.
+#' In contrast, the two-step EM algorithm provides accurate results primarily
+#' when the sample size is large relative to the amount of missingness and
+#' network complexity - but may still be preferred in such cases due to its much
+#' faster runtime.
 #'
 #' @import Rdpack
 #'
@@ -162,7 +140,7 @@ neighborhood_net <- function(data = NULL, ns = NULL, mat = NULL,
                              n_calc = "individual", ic_type = "bic",
                              ordered = FALSE, pcor_merge_rule = "and",
                              missing_handling = "two-step-em",
-                              nimp = 20, imp_method = "pmm", ...){
+                              nimp = 20, imp_method = NULL, ...){
 
   # Match arguments
   ic_type <- match.arg(tolower(ic_type), choices = c("bic", "aic", "aicc"))
@@ -228,7 +206,7 @@ neighborhood_net <- function(data = NULL, ns = NULL, mat = NULL,
       ns <- reg_calculate_sample_size(data = data, n_calc = n_calc)
     } else{
       # validate ns input if provided; if it is of length 1 recycle to all variables
-      checker(ns = ns, data = data, called_fram = "neighborhood")
+      checker(ns = ns, data = data, called_from = "neighborhood")
       if (length(ns) == 1){
         ns <- rep(ns, ncol(data))
       }
