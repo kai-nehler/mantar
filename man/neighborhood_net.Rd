@@ -32,15 +32,15 @@ automatically from \code{data}. When \code{mat} is supplied instead of raw data,
 \code{ns} must be provided and should reflect the sample size underlying \code{mat}.}
 
 \item{mat}{Optional covariance or correlation matrix for the variables to be
-included in the network. Used only when \code{data} is \code{NULL}. If both \code{data} and
-\code{mat} are supplied, \code{mat} is ignored. When \code{mat} is used, \code{ns} must also be
-provided.}
+included in the network. If \code{mat} is provided without \code{data}, \code{ns} must also
+be specified. If both \code{data} and \code{mat} are supplied, \code{mat} is used for
+network estimation, while \code{data} is only used to compute \code{ns} (if not
+provided).}
 
 \item{network_vars}{Optional character or numeric vector specifying the variables
-for which the correlation matrix is returned, typically the variables used in
-subsequent network estimation. All selected variables must be numeric or
-ordered factors. Default is \code{NULL}, which means that all variables in the
-provided data are included.}
+in the data set or matrix that are used for network estimation. When \code{data} is
+used, all selected variables must be numeric or ordered factors. Default is
+\code{NULL}, which means that all variables are used.}
 
 \item{auxiliary_vars}{Optional character or numeric vector specifying variables
 in the data set that are additionally used for missing-data handling, but are
@@ -74,7 +74,7 @@ the node-wise regression models. Options are \code{bic} (default), \code{aic}, \
 correlation matrix. If a single logical value is supplied, it is recycled to
 all network variables. \code{ordered} only affects the correlation type, not the
 imputation; how variables are imputed depends on their class and on
-\code{imp_method} (see Details).}
+\code{imp_method} (see Details in \code{\link[=cor_calc]{cor_calc()}}).}
 
 \item{pcor_merge_rule}{Character string specifying how regression weights
 from the node-wise models are merged into partial correlations. Possible
@@ -107,8 +107,9 @@ correlation matrix from \code{data}.}
 
 \item{imp_method}{Optional character vector specifying the imputation method
 for each variable when \code{missing_handling = "stacked-mi"}. Default is \code{NULL},
-which uses the defaults of \code{\link[mice:mice]{mice::mice()}}: predictive mean matching (\code{"pmm"})
-for numeric variables (including ordered factors, which are converted to
+which uses the defaults of \code{\link[mice:mice]{mice::mice()}}: predictive mean matching (\code{"pmm"};
+\insertCite{@see e.g., @vanbuuren.2018}{mantar}) for numeric variables
+(including ordered factors, which are converted to
 integer scores), logistic regression (\code{"logreg"}) for factors with two
 levels and multinomial logistic regression (\code{"polyreg"}) for factors with
 more than two levels. If supplied, \code{imp_method} must contain one entry per
@@ -120,7 +121,9 @@ entry to \code{"polr"} (proportional odds model). See
 method against the variable type; for example, \code{"pmm"} applied to an
 unordered factor treats its categories as ordered.}
 
-\item{...}{Further arguments passed to internal functions.}
+\item{...}{Further arguments passed to \code{\link[=cor_calc]{cor_calc()}} (e.g., \code{maxit}) and, when
+\code{missing_handling = "stacked-mi"}, on to \code{\link[mice:mice]{mice::mice()}} (e.g., \code{seed}).
+Ignored otherwise.}
 }
 \value{
 A list with the following elements:

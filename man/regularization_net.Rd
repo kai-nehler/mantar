@@ -72,7 +72,12 @@ in the data set or matrix that are used for network estimation. When \code{data}
 used, all selected variables must be numeric or ordered factors. Default is
 \code{NULL}, which means that all variables are used.}
 
-\item{auxiliary_vars}{…}
+\item{auxiliary_vars}{Optional character or numeric vector specifying variables
+in the data set that are additionally used for missing-data handling, but are
+not included in the returned correlation matrix. Can only be used together
+with \code{network_vars}, when at least one network variable contains missing
+values, and with \code{missing_handling = "two-step-em"} or \code{"stacked-mi"}.
+Default is \code{NULL}, which means that no auxiliary variables are used.}
 
 \item{n_calc}{Character string specifying how the effective sample size is
 determined. When \code{data} are provided, it controls how the observation counts
@@ -124,15 +129,49 @@ regularization process?}
 
 \item{gamma}{Optional user-specified vector of gamma values.}
 
-\item{ordered}{…}
+\item{ordered}{Logical vector indicating whether each variable in
+\code{network_vars} should be treated as ordered categorical when computing the
+correlation matrix. If a single logical value is supplied, it is recycled to
+all network variables. \code{ordered} only affects the correlation type, not the
+imputation; how variables are imputed depends on their class and on
+\code{imp_method} (see Details in \code{\link[=cor_calc]{cor_calc()}}).}
 
-\item{missing_handling}{…}
+\item{missing_handling}{Character string specifying how the correlation
+matrix is estimated from \code{data} in the presence of missing values. Possible
+values are:
+\describe{
+\item{\code{"two-step-em"}}{Uses a classical EM algorithm to estimate the
+correlation matrix from \code{data}.}
+\item{\code{"stacked-mi"}}{Uses stacked multiple imputation to estimate the
+correlation matrix from \code{data}.}
+\item{\code{"pairwise"}}{Uses pairwise deletion to compute correlations from
+\code{data}.}
+\item{\code{"listwise"}}{Uses listwise deletion to compute correlations from
+\code{data}.}
+}}
 
-\item{nimp}{…}
+\item{nimp}{Number of imputations (default: 20) to be used when
+\code{missing_handling = "stacked-mi"}.}
 
-\item{imp_method}{…}
+\item{imp_method}{Optional character vector specifying the imputation method
+for each variable when \code{missing_handling = "stacked-mi"}. Default is \code{NULL},
+which uses the defaults of \code{\link[mice:mice]{mice::mice()}}: predictive mean matching (\code{"pmm"};
+\insertCite{@see e.g., @vanbuuren.2018}{mantar}) for numeric variables
+(including ordered factors, which are converted to
+integer scores), logistic regression (\code{"logreg"}) for factors with two
+levels and multinomial logistic regression (\code{"polyreg"}) for factors with
+more than two levels. If supplied, \code{imp_method} must contain one entry per
+variable in \code{c(network_vars, auxiliary_vars)}, in this order. Entries for
+fully observed variables are ignored. To impute an ordinal variable (numeric
+or ordered factor) as ordered categorical instead of with \code{"pmm"}, set its
+entry to \code{"polr"} (proportional odds model). See
+\code{\link[mice:mice]{mice::mice()}} for further methods. Note that \pkg{mice} does not check every
+method against the variable type; for example, \code{"pmm"} applied to an
+unordered factor treats its categories as ordered.}
 
-\item{...}{Further arguments passed to internal functions.}
+\item{...}{Further arguments passed to \code{\link[=cor_calc]{cor_calc()}} (e.g., \code{maxit}) and, when
+\code{missing_handling = "stacked-mi"}, on to \code{\link[mice:mice]{mice::mice()}} (e.g., \code{seed}).
+Ignored otherwise.}
 }
 \value{
 A list with the following elements:
@@ -263,7 +302,7 @@ explicitly.
 Correlations are estimated with \code{\link[=cor_calc]{cor_calc()}}, which also handles missing
 values; see its documentation for the available methods, the treatment of
 ordered, binary and auxiliary variables, and the default imputation methods.
-According to simulations by \insertCite{nehler.2026;textual}{mantar},
+According to simulations by \insertCite{nehler.2025;textual}{mantar},
 stacked multiple imputation performs reliably across a range of sample sizes.
 In contrast, the two-step EM algorithm provides accurate results primarily
 when the sample size is large relative to the amount of missingness and

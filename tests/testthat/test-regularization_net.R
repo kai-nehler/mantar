@@ -511,8 +511,7 @@ test_that("regularization_net() returns imputed data with stacked-mi and auxilia
     likelihood = "mat_based",
     penalty = "glasso",
     missing_handling = "stacked-mi",
-    nimp = 2,
-    imp_method = "pmm"
+    nimp = 2
   )
 
   expect_s3_class(res_aux, "mantar_regularization")
@@ -523,6 +522,39 @@ test_that("regularization_net() returns imputed data with stacked-mi and auxilia
   expect_equal(dim(res_aux$pcor), c(6L, 6L))
 
   expect_false(isTRUE(all.equal(res_aux$pcor, res_no_aux$pcor)))
+})
+
+test_that("regularization_net() works with obs_based likelihood and ordered factors as network variables", {
+  dat <- mantar_dummy_mis_cat
+  dat[[1]] <- factor(dat[[1]], ordered = TRUE)
+
+  res <- regularization_net(
+    data = dat,
+    likelihood = "obs_based",
+    penalty = "glasso",
+    missing_handling = "two-step-em"
+  )
+
+  expect_s3_class(res, "mantar_regularization")
+  expect_equal(dim(res$pcor), c(8L, 8L))
+})
+
+test_that("regularization_net() works with an unordered factor as auxiliary variable", {
+  dat <- mantar_dummy_mis_cont
+  dat$group <- factor(rep(c("a", "b", "c"), length.out = nrow(dat)))
+
+  res <- regularization_net(
+    data = dat,
+    likelihood = "mat_based",
+    penalty = "glasso",
+    network_vars = 1:8,
+    auxiliary_vars = "group",
+    missing_handling = "stacked-mi",
+    nimp = 2
+  )
+
+  expect_s3_class(res, "mantar_regularization")
+  expect_equal(dim(res$pcor), c(8L, 8L))
 })
 
 #### Tests for regularization_sel() ####

@@ -38,7 +38,7 @@ test_that("errors in neighborhood network selection work for data input", {
   expect_error(neighborhood_net(
     data =  cbind(mantar_dummy_full_cont, rep("a", nrow(mantar_dummy_full_cont))),  # non-numeric matrix
     ic_type = "bic"
-  ), "All variables selected in 'network_vars' must be numeric. For ordered categorical variables stored as factors, supply numeric scores that reflect the intended category order. This requirement helps prevent unordered categories from being treated as ordered based on their internal factor codes.")
+  ), "All variables selected in 'network_vars' must be numeric or ordered factors.")
 
   expect_error(
     neighborhood_net(
@@ -143,7 +143,23 @@ test_that("neighborhood_net() returns same when providing mat and data as the au
   expect_equal(res_provided$pcor, res_halfaut$pcor)
 })
 
-#### Tests for neihborhood_sel() ####
+test_that("neighborhood_net() works with an unordered factor as auxiliary variable", {
+  dat <- mantar_dummy_mis_cont
+  dat$group <- factor(rep(c("a", "b", "c"), length.out = nrow(dat)))
+
+  res <- neighborhood_net(
+    data = dat,
+    network_vars = 1:8,
+    auxiliary_vars = "group",
+    missing_handling = "stacked-mi",
+    nimp = 2
+  )
+
+  expect_s3_class(res, "mantar_neighborhood")
+  expect_equal(dim(res$pcor), c(8L, 8L))
+})
+
+#### Tests for neighborhood_sel() ####
 test_that("neighborhood_sel() returns zero network for identity correlation matrix", {
   mat <- diag(3)
   colnames(mat) <- paste0("V", 1:3)

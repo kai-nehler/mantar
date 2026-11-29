@@ -28,7 +28,7 @@ vectors (see Details in \code{\link[=cor_calc]{cor_calc()}}).}
 correlation matrix. If a single logical value is supplied, it is recycled to
 all network variables. \code{ordered} only affects the correlation type, not the
 imputation; how variables are imputed depends on their class and on
-\code{imp_method} (see Details).}
+\code{imp_method} (see Details in \code{\link[=cor_calc]{cor_calc()}}).}
 
 \item{network_vars}{Optional character or numeric vector specifying the variables
 for which the correlation matrix is returned, typically the variables used in
@@ -62,8 +62,9 @@ correlation matrix from \code{data}.}
 
 \item{imp_method}{Optional character vector specifying the imputation method
 for each variable when \code{missing_handling = "stacked-mi"}. Default is \code{NULL},
-which uses the defaults of \code{\link[mice:mice]{mice::mice()}}: predictive mean matching (\code{"pmm"})
-for numeric variables (including ordered factors, which are converted to
+which uses the defaults of \code{\link[mice:mice]{mice::mice()}}: predictive mean matching (\code{"pmm"};
+\insertCite{@see e.g., @vanbuuren.2018}{mantar}) for numeric variables
+(including ordered factors, which are converted to
 integer scores), logistic regression (\code{"logreg"}) for factors with two
 levels and multinomial logistic regression (\code{"polyreg"}) for factors with
 more than two levels. If supplied, \code{imp_method} must contain one entry per
@@ -158,4 +159,7 @@ result_mis <- cor_calc(data = mantar_dummy_mis_cont,
 # View estimated correlation matrix and methods used
 result_mis$mat
 result_mis$cor_method
+}
+\references{
+\insertAllCited{}
 }

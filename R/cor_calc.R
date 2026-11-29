@@ -16,7 +16,7 @@
 #' correlation matrix. If a single logical value is supplied, it is recycled to
 #' all network variables. `ordered` only affects the correlation type, not the
 #' imputation; how variables are imputed depends on their class and on
-#' `imp_method` (see Details).
+#' `imp_method` (see Details in [cor_calc()]).
 #' @param network_vars Optional character or numeric vector specifying the variables
 #' for which the correlation matrix is returned, typically the variables used in
 #' subsequent network estimation. All selected variables must be numeric or
@@ -117,7 +117,6 @@
 #'
 #' @references
 #' \insertAllCited{}
-#'
 #'
 #' @export
 #'

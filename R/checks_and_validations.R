@@ -300,7 +300,7 @@ checker <- function(called_from = NULL, ...) {
 
 
 
-#' Check that a single numeric value lies in between 0 and 1 (inclusive or exclusive)
+#' Check that a single numeric value lies between 0 and 1 (inclusive or exclusive)
 #' @noRd
 validate_proportion <- function(x, name, inclusive = TRUE) {
   if (length(x) != 1L || !is.numeric(x) || !is.finite(x) ||

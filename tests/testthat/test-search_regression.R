@@ -148,7 +148,7 @@ test_that("errors in regression optimization work for data input", {
     dep_ind = 1,
     n = 100,
     ic_type = "bic"
-  ), "All variables selected in 'network_vars' must be numeric. For ordered categorical variables stored as factors, supply numeric scores that reflect the intended category order. This requirement helps prevent unordered categories from being treated as ordered based on their internal factor codes.")
+  ), "All variables selected in 'network_vars' must be numeric or ordered factors.")
 
   expect_error(regression_opt(
     data =  cbind(mantar_dummy_full_cont, rep("a", nrow(mantar_dummy_full_cont))),  # non-numeric matrix
@@ -159,6 +159,41 @@ test_that("errors in regression optimization work for data input", {
   ), "'mat' must be a symmetric matrix")
 })
 
+test_that("regression_opt() returns same when providing mat and data as the automatic version", {
+
+  mantar_dummy_mis_cont_half <- mantar_dummy_mis_cont[1:(nrow(mantar_dummy_mis_cont)/2), ]
+
+  expect_message(
+    res_provided <- regression_opt(
+      data = mantar_dummy_mis_cont_half,
+      mat  = stats::cor(mantar_dummy_mis_cont_half, use = "complete"),
+      dep_ind = 1,
+      n = sum(!is.na(mantar_dummy_mis_cont_half[, 1]))
+    ),
+    "Both 'data' and 'mat' are provided. 'mat' will be used for the regression.",
+    fixed = TRUE
+  )
+
+  expect_message(
+    res_halfaut <- regression_opt(
+      data = mantar_dummy_mis_cont_half,
+      mat  = stats::cor(mantar_dummy_mis_cont_half, use = "complete"),
+      dep_ind = 1
+    ),
+    "Both 'data' and 'mat' are provided. 'mat' will be used for the regression, and 'n' will be computed from 'data'.",
+    fixed = TRUE
+  )
+
+  res_auto <- regression_opt(
+    data = mantar_dummy_mis_cont_half,
+    dep_ind = 1,
+    missing_handling = "listwise"
+  )
+
+  expect_equal(res_provided$regression, res_auto$regression)
+  expect_equal(res_provided$regression, res_halfaut$regression)
+  expect_equal(res_provided$n, res_halfaut$n, ignore_attr = TRUE)
+})
 
 #### Tests for pred_search() ----
 test_that("pred search works for correct specification", {

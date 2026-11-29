@@ -12,23 +12,27 @@ regression_opt(
   n_calc = "individual",
   ic_type = "bic",
   ordered = FALSE,
-  missing_handling = "stacked-mi",
+  missing_handling = "two-step-em",
   nimp = 20,
-  imp_method = "pmm",
+  imp_method = NULL,
   ...
 )
 }
 \arguments{
-\item{data}{Raw data matrix or data frame containing the variables to be
-included in the regression models. May include missing values. If \code{data} is
-\code{NULL}, a covariance or correlation matrix must be supplied in \code{mat}.}
+\item{data}{Optional raw data matrix or data frame containing the variables
+to be included in the regression models. May include missing values. If
+\code{data} is \code{NULL}, a covariance or correlation matrix must be supplied in
+\code{mat}. If both \code{data} and \code{mat} are supplied, \code{mat} is used for the
+regression, while \code{data} is only used to compute \code{n} (if not provided).}
 
 \item{n}{Numeric value specifying the sample size used in calculating the
 information criteria. If not provided, it is derived from \code{data}. When \code{mat}
 is supplied instead of raw data, \code{n} must be provided.}
 
 \item{mat}{Optional covariance or correlation matrix for the variables to be
-included in the regression. Used only when \code{data} is \code{NULL}.}
+included in the regression. If \code{mat} is provided without \code{data}, \code{n} must
+also be specified. If both \code{data} and \code{mat} are supplied, \code{mat} is used for
+the regression (see \code{data}).}
 
 \item{dep_ind}{Index of the column in \code{data} to be used as the dependent
 variable in the regression model.}
@@ -70,11 +74,13 @@ correlation matrix from \code{data}.}
 \item{nimp}{Number of imputations (default: 20) to be used when
 \code{missing_handling = "stacked-mi"}.}
 
-\item{imp_method}{Character string specifying the imputation method to be
-used when \code{missing_handling = "stacked-mi"} (default: \code{"pmm"} - predictive
-mean matching).}
+\item{imp_method}{Optional character vector specifying the imputation method
+for each variable in \code{data} when \code{missing_handling = "stacked-mi"}. Default is
+\code{NULL}, which uses the defaults of \pkg{mice}. See \code{\link[=cor_calc]{cor_calc()}} for details.}
 
-\item{...}{Further arguments passed to internal functions.}
+\item{...}{Further arguments passed to \code{\link[=cor_calc]{cor_calc()}} (e.g., \code{maxit}) and, when
+\code{missing_handling = "stacked-mi"}, on to \code{\link[mice:mice]{mice::mice()}} (e.g., \code{seed}).
+Ignored otherwise.}
 }
 \value{
 A list with the following elements:
@@ -135,6 +141,18 @@ the intercept) and \eqn{n} is the sample size.
 }
 
 }
+
+\strong{Missing Handling}
+
+Correlations are estimated with \code{\link[=cor_calc]{cor_calc()}}, which also handles missing
+values; see its documentation for the available methods, the treatment of
+ordered and binary variables, and the default imputation methods.
+According to simulations by \insertCite{nehler.2026;textual}{mantar},
+stacked multiple imputation performs reliably across a range of sample sizes.
+In contrast, the two-step EM algorithm provides accurate results primarily
+when the sample size is large relative to the amount of missingness and
+model complexity - but may still be preferred in such cases due to its much
+faster runtime.
 }
 \examples{
 # For full data using AIC
@@ -151,7 +169,7 @@ result$R2
 
 # For data with missingess using BIC
 # Second variable of the data set as dependent variable
-# Using individual sample size of the dependent variable and stacked Multiple Imputation
+# Using individual sample size of the dependent variable and the two-step EM algorithm
 
 result_mis <- regression_opt(
  data = mantar_dummy_mis_cont,

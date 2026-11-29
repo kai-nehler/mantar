@@ -6,7 +6,6 @@
 #' The selected regression coefficients are subsequently combined into partial
 #' correlations to form the final network.
 #'
-#' @inheritParams cor_calc
 #' @inheritParams regularization_net
 #'
 #' @param data Optional raw data matrix or data frame containing the variables
@@ -18,9 +17,10 @@
 #' automatically from `data`. When `mat` is supplied instead of raw data,
 #' `ns` must be provided and should reflect the sample size underlying `mat`.
 #' @param mat Optional covariance or correlation matrix for the variables to be
-#' included in the network. Used only when `data` is `NULL`. If both `data` and
-#' `mat` are supplied, `mat` is ignored. When `mat` is used, `ns` must also be
-#' provided.
+#' included in the network. If `mat` is provided without `data`, `ns` must also
+#' be specified. If both `data` and `mat` are supplied, `mat` is used for
+#' network estimation, while `data` is only used to compute `ns` (if not
+#' provided).
 #' @param n_calc Character string specifying how per-variable sample sizes for
 #' node-wise regression models are computed when `ns` is not supplied. If `ns`
 #' is provided, its values are used directly and `n_calc` is ignored. Possible
@@ -50,7 +50,6 @@
 #'   the partial correlation if the corresponding regression in the other
 #'   direction is not included in the final model.}
 #' }
-#' @param ... Further arguments passed to internal functions.
 #'
 #' @details
 #' This function estimates a network structure using neighborhood selection guided by information criteria.

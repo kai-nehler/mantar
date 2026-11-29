@@ -4,14 +4,20 @@
 #' Performs stepwise model selection for multiple regression using information
 #' criteria to identify the optimal regression model.
 #'
-#' @param data Raw data matrix or data frame containing the variables to be
-#' included in the regression models. May include missing values. If `data` is
-#' `NULL`, a covariance or correlation matrix must be supplied in `mat`.
+#' @inheritParams cor_calc
+#'
+#' @param data Optional raw data matrix or data frame containing the variables
+#' to be included in the regression models. May include missing values. If
+#' `data` is `NULL`, a covariance or correlation matrix must be supplied in
+#' `mat`. If both `data` and `mat` are supplied, `mat` is used for the
+#' regression, while `data` is only used to compute `n` (if not provided).
 #' @param n Numeric value specifying the sample size used in calculating the
 #' information criteria. If not provided, it is derived from `data`. When `mat`
 #' is supplied instead of raw data, `n` must be provided.
 #' @param mat Optional covariance or correlation matrix for the variables to be
-#' included in the regression. Used only when `data` is `NULL`.
+#' included in the regression. If `mat` is provided without `data`, `n` must
+#' also be specified. If both `data` and `mat` are supplied, `mat` is used for
+#' the regression (see `data`).
 #' @param dep_ind Index of the column in `data` to be used as the dependent
 #' variable in the regression model.
 #' @param n_calc Character string specifying how the sample size is calculated
@@ -31,25 +37,12 @@
 #' should be treated as ordered categorical when computing the correlation
 #' matrix. If a single logical value is supplied, it is recycled to all
 #' variables. Only used when `data` is provided.
-#' @param missing_handling Character string specifying how the correlation
-#' matrix is estimated from `data` in the presence of missing values. Possible
-#' values are:
-#' \describe{
-#'   \item{`"two-step-em"`}{Uses a classical EM algorithm to estimate the
-#'   correlation matrix from `data`.}
-#'   \item{`"stacked-mi"`}{Uses stacked multiple imputation to estimate the
-#'   correlation matrix from `data`.}
-#'   \item{`"pairwise"`}{Uses pairwise deletion to compute correlations from
-#'   `data`.}
-#'   \item{`"listwise"`}{Uses listwise deletion to compute correlations from
-#'   `data`.}
-#' }
-#' @param nimp Number of imputations (default: 20) to be used when
-#' `missing_handling = "stacked-mi"`.
-#' @param imp_method Character string specifying the imputation method to be
-#' used when `missing_handling = "stacked-mi"` (default: `"pmm"` - predictive
-#' mean matching).
-#' @param ... Further arguments passed to internal functions.
+#' @param imp_method Optional character vector specifying the imputation method
+#' for each variable in `data` when `missing_handling = "stacked-mi"`. Default is
+#' `NULL`, which uses the defaults of \pkg{mice}. See [cor_calc()] for details.
+#' @param ... Further arguments passed to [cor_calc()] (e.g., `maxit`) and, when
+#' `missing_handling = "stacked-mi"`, on to [mice::mice()] (e.g., `seed`).
+#' Ignored otherwise.
 #'
 #' @return A list with the following elements:
 #' \describe{
@@ -106,6 +99,18 @@
 #'
 #' }
 #'
+#' \strong{Missing Handling}
+#'
+#' Correlations are estimated with [cor_calc()], which also handles missing
+#' values; see its documentation for the available methods, the treatment of
+#' ordered and binary variables, and the default imputation methods.
+#' According to simulations by \insertCite{nehler.2026;textual}{mantar},
+#' stacked multiple imputation performs reliably across a range of sample sizes.
+#' In contrast, the two-step EM algorithm provides accurate results primarily
+#' when the sample size is large relative to the amount of missingness and
+#' model complexity - but may still be preferred in such cases due to its much
+#' faster runtime.
+#'
 #' @references
 #' \insertAllCited{}
 #'
@@ -126,7 +131,7 @@
 #'
 #' # For data with missingess using BIC
 #' # Second variable of the data set as dependent variable
-#' # Using individual sample size of the dependent variable and stacked Multiple Imputation
+#' # Using individual sample size of the dependent variable and the two-step EM algorithm
 #'
 #' result_mis <- regression_opt(
 #'  data = mantar_dummy_mis_cont,
@@ -141,7 +146,7 @@
 #'  result_mis$R2
 regression_opt <- function(data = NULL, n = NULL, mat = NULL, dep_ind,
                            n_calc = "individual", ic_type = "bic", ordered = FALSE,
-                           missing_handling = "stacked-mi", nimp = 20, imp_method = "pmm", ...) {
+                           missing_handling = "two-step-em", nimp = 20, imp_method = NULL, ...) {
 
   # Argument checks
   ic_type <- match.arg(tolower(ic_type), choices = c("aic", "bic", "aicc"))
@@ -173,8 +178,8 @@ regression_opt <- function(data = NULL, n = NULL, mat = NULL, dep_ind,
     stop("dep_ind must be either a numeric index or a character string.")
   }
 
-  # Calculate correlation matrix and sample size if data is provided
-  if (!is.null(data)) {
+  # Calculate correlation matrix and sample size if only data is provided
+  if (!is.null(data) && is.null(mat)) {
 
     cor_out <- cor_calc(data = data, ordered = ordered,
                         missing_handling = missing_handling, nimp = nimp, imp_method = imp_method, ...)
@@ -185,16 +190,32 @@ regression_opt <- function(data = NULL, n = NULL, mat = NULL, dep_ind,
       ns <- reg_calculate_sample_size(data = data, n_calc = n_calc)
       # use the sample size in the dep_ind place
       n <- ns[dep_ind]
-    } else {checker(n)}
+    } else {checker(n = n)}
 
   # if mat is provided, transform to correlation matrix and check for n
+    # if data and mat are provided, use mat for the regression and data for n
+  } else if (!is.null(data) && !is.null(mat)) {
+    msg <- "Both 'data' and 'mat' are provided. 'mat' will be used for the regression"
+    if (is.null(n)) {
+      msg <- paste0(msg, ", and 'n' will be computed from 'data'")
+    }
+    message(msg, ".")
+
+    if (is.null(n)) {
+      ns <- reg_calculate_sample_size(data = data, n_calc = n_calc)
+      n <- ns[dep_ind]
+    } else {
+      checker(n = n)
+    }
+    mat <- stats::cov2cor(mat)
+    nimp <- missing_handling <- cor_method <- imp_method <- NULL
+
+    # if only mat is provided, transform to correlation matrix and check for n
   } else if (!is.null(mat)) {
     if (is.null(n)) {
       stop("If 'mat' is provided, 'n' must also be specified.")
     }
-    if (length(n) != 1) {
-      stop("Length of 'n' must be 1.")
-    }
+    checker(n = n)
     mat <- stats::cov2cor(mat)
     nimp <- missing_handling <- cor_method <- imp_method <- NULL
   }

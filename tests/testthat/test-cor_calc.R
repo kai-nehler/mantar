@@ -66,6 +66,186 @@ test_that("cor_calc() errors for two-step-em with ordered variables", {
   )
 })
 
+test_that("cor_calc() works with an unordered factor as auxiliary variable", {
+  dat <- mantar_dummy_mis_cont
+  dat$group <- factor(rep(c("a", "b", "c"), length.out = nrow(dat)))
+  dat$group[seq(1, nrow(dat), by = 10)] <- NA
+
+  res <- cor_calc(
+    data = dat,
+    network_vars = 1:8,
+    auxiliary_vars = "group",
+    missing_handling = "stacked-mi",
+    nimp = 2
+  )
+
+  expect_equal(dim(res$mat), c(8L, 8L))
+  expect_equal(rownames(res$mat), colnames(mantar_dummy_mis_cont))
+  expect_equal(names(res$means), colnames(mantar_dummy_mis_cont))
+  expect_equal(dim(res$cor_method), c(8L, 8L))
+  expect_equal(unname(res$imputed_data$method["group"]), "polyreg")
+})
+
+test_that("cor_calc() converts character auxiliary variables to factors", {
+  dat <- mantar_dummy_mis_cont
+  dat$group <- rep(c("a", "b", "c"), length.out = nrow(dat))
+  dat$group[seq(1, nrow(dat), by = 10)] <- NA
+
+  res <- cor_calc(
+    data = dat,
+    network_vars = 1:8,
+    auxiliary_vars = "group",
+    missing_handling = "stacked-mi",
+    nimp = 2
+  )
+
+  expect_true(is.factor(res$imputed_data$data$group))
+  expect_equal(unname(res$imputed_data$method["group"]), "polyreg")
+  expect_null(res$imputed_data$loggedEvents)
+})
+
+test_that("errors for auxiliary variables in cor_calc work", {
+  dat <- mantar_dummy_mis_cont
+  dat$group <- factor(rep(c("a", "b", "c"), length.out = nrow(dat)))
+
+  expect_error(
+    cor_calc(data = dat, network_vars = 1:8, auxiliary_vars = "group",
+             missing_handling = "two-step-em"),
+    "All variables selected in 'auxiliary_vars' must be numeric or ordered factors when 'missing_handling' is 'two-step-em'",
+    fixed = TRUE
+  )
+
+  expect_error(
+    cor_calc(data = dat, network_vars = 1:8, auxiliary_vars = "group",
+             missing_handling = "pairwise"),
+    "'auxiliary_vars' can only be used with 'two-step-em' or 'stacked-mi'.",
+    fixed = TRUE
+  )
+
+  expect_error(
+    cor_calc(data = dat, network_vars = 1:8, auxiliary_vars = "group",
+             missing_handling = "listwise"),
+    "'auxiliary_vars' can only be used with 'two-step-em' or 'stacked-mi'.",
+    fixed = TRUE
+  )
+
+  expect_error(
+    cor_calc(data = mantar_dummy_full_cont, network_vars = 1:6, auxiliary_vars = 7:8,
+             missing_handling = "stacked-mi"),
+    "'auxiliary_vars' were supplied, but all selected network variables are fully observed. Remove 'auxiliary_vars' to continue.",
+    fixed = TRUE
+  )
+
+  expect_error(
+    cor_calc(data = dat, network_vars = c(1, 9), missing_handling = "stacked-mi"),
+    "All variables selected in 'network_vars' must be numeric or ordered factors.",
+    fixed = TRUE
+  )
+})
+
+test_that("cor_calc() expects one entry of ordered per network variable", {
+  res <- cor_calc(
+    data = mantar_dummy_mis_cont,
+    network_vars = 1:6,
+    auxiliary_vars = 7:8,
+    ordered = rep(FALSE, 6),
+    missing_handling = "two-step-em"
+  )
+  expect_equal(dim(res$cor_method), c(6L, 6L))
+
+  expect_warning(
+    cor_calc(
+      data = mantar_dummy_mis_cont,
+      network_vars = 1:6,
+      auxiliary_vars = 7:8,
+      ordered = rep(FALSE, 8),
+      missing_handling = "two-step-em"
+    ),
+    "`ordered` now only refers to the variables in `network_vars`.",
+    fixed = TRUE
+  )
+
+  expect_error(
+    cor_calc(
+      data = mantar_dummy_mis_cont,
+      network_vars = 1:6,
+      auxiliary_vars = 7:8,
+      ordered = rep(FALSE, 7),
+      missing_handling = "two-step-em"
+    ),
+    "If `ordered` has length > 1, its length must equal the number of network variables (p = 6).",
+    fixed = TRUE
+  )
+})
+
+test_that("cor_calc() converts ordered factors to integer scores", {
+  dat_ord <- mantar_dummy_full_cat
+  dat_ord[[1]] <- factor(dat_ord[[1]], ordered = TRUE)
+
+  res_num <- cor_calc(data = mantar_dummy_full_cat, ordered = TRUE)
+  res_ord <- cor_calc(data = dat_ord, ordered = TRUE)
+  expect_equal(res_ord$mat, res_num$mat)
+
+  dat_aux <- mantar_dummy_mis_cont
+  dat_aux$group <- factor(rep(c("low", "mid", "high"), length.out = nrow(dat_aux)),
+                          levels = c("low", "mid", "high"), ordered = TRUE)
+  res_em <- cor_calc(data = dat_aux, network_vars = 1:8, auxiliary_vars = "group",
+                     missing_handling = "two-step-em")
+  expect_equal(dim(res_em$mat), c(8L, 8L))
+})
+
+test_that("cor_calc() uses polychoric correlations for network variables with non-syntactic names", {
+  dat <- mantar_dummy_mis_cat
+  dat_space <- dat
+  colnames(dat_space)[1:2] <- c("var one", "var two")
+
+  res <- cor_calc(data = dat, ordered = TRUE, missing_handling = "stacked-mi",
+                  nimp = 2, seed = 1)
+  res_space <- cor_calc(data = dat_space, ordered = TRUE, missing_handling = "stacked-mi",
+                        nimp = 2, seed = 1)
+
+  expect_equal(rownames(res_space$mat)[1:2], c("var one", "var two"))
+  expect_equal(unname(res_space$mat), unname(res$mat))
+})
+
+test_that("cor_calc() uses user-specified imputation methods", {
+  res <- cor_calc(
+    data = mantar_dummy_mis_cat,
+    ordered = TRUE,
+    missing_handling = "stacked-mi",
+    nimp = 2,
+    imp_method = c("polr", rep("pmm", 7))
+  )
+
+  expect_equal(unname(res$imputed_data$method[1]), "polr")
+  expect_true(is.ordered(res$imputed_data$data[[1]]))
+  expect_equal(dim(res$mat), c(8L, 8L))
+
+  expect_error(
+    cor_calc(data = mantar_dummy_mis_cat, missing_handling = "stacked-mi",
+             imp_method = "pmm"),
+    "'imp_method' must be NULL or contain one entry per variable in 'network_vars' and 'auxiliary_vars' (p = 8).",
+    fixed = TRUE
+  )
+})
+
+test_that("cor_calc() warns about binary network variables", {
+  dat <- mantar_dummy_full_cont
+  dat$binary <- rep(c(0, 1), length.out = nrow(dat))
+
+  expect_warning(
+    cor_calc(data = dat, ordered = c(rep(FALSE, 8), TRUE)),
+    "Binary network variable(s): binary.",
+    fixed = TRUE
+  )
+
+  expect_warning(
+    cor_calc(data = dat, ordered = FALSE),
+    "Binary variables with ordered = FALSE enter the correlation matrix with Pearson (phi) correlations",
+    fixed = TRUE
+  )
+})
+
 #### Tests for transform_inverse() ####
 test_that("transform_inverse() returns identity for identity inverse covariance", {
   inv_cov <- diag(3)

@@ -212,7 +212,7 @@
 #' Correlations are estimated with [cor_calc()], which also handles missing
 #' values; see its documentation for the available methods, the treatment of
 #' ordered, binary and auxiliary variables, and the default imputation methods.
-#' According to simulations by \insertCite{nehler.2026;textual}{mantar},
+#' According to simulations by \insertCite{nehler.2025;textual}{mantar},
 #' stacked multiple imputation performs reliably across a range of sample sizes.
 #' In contrast, the two-step EM algorithm provides accurate results primarily
 #' when the sample size is large relative to the amount of missingness and
