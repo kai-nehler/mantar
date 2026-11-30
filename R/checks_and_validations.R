@@ -102,7 +102,7 @@ checker <- function(called_from = NULL, ...) {
   }
 
   # Check scalar counts
-  count_args <- c("nimp", "nperson", "nnode", "max_shrink_attempts")
+  count_args <- c("nimp", "nperson", "nnode", "max_shrink_attempts", "window")
   for (name in intersect(count_args, names(args))) {
     x <- args[[name]]
     if (!is.numeric(x) || length(x) != 1L || !is.finite(x) ||

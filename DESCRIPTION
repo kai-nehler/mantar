@@ -16,7 +16,9 @@ Imports:
 Suggests:
     knitr,
     lavaan,
+    lme4,
     mice,
+    mlVAR,
     mvtnorm,
     numDeriv,
     qgraph,

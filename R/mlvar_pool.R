@@ -4,6 +4,10 @@ mlvar_pool <- function(fits, conf_level = 0.95, dfcom = Inf,
   checker(conf_level = conf_level)
   output_scale <- match.arg(output_scale)
 
+  if (!requireNamespace("lme4", quietly = TRUE)) {
+    stop("Package 'lme4' is required to use this function.", call. = FALSE)
+  }
+
   scaled <- lapply(fits$fits, function(x) x$input$scaled)
   within <- lapply(fits$fits, function(x) x$input$scaleWithin)
 
@@ -27,7 +31,7 @@ mlvar_pool <- function(fits, conf_level = 0.95, dfcom = Inf,
     stop("mlvar_pool() supports only estimator = 'lmer'.", call. = FALSE)
   }
   if (!identical(fits$fits[[1]]$input$AR, FALSE)) {
-    stop("mlvar_pool() supports only AR = FALSE.")
+    stop("mlvar_pool() supports only AR = FALSE.", call. = FALSE)
   }
 
   mu <- Map(function(fit, k) {
@@ -335,10 +339,10 @@ pool_mlvar_gamma <- function(gamma, conf_level, dfcom) {
 
   gamma_table <- pool_rubin(
     estimates = lapply(gamma, function(x) {
-      setNames(x$mean[off_diag], terms)
+      stats::setNames(x$mean[off_diag], terms)
     }),
     ses = lapply(gamma, function(x) {
-      setNames(x$SE[off_diag], terms)
+      stats::setNames(x$SE[off_diag], terms)
     }),
     dfcom = dfcom
   )
