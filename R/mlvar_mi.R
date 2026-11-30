@@ -15,20 +15,25 @@ mlvar_mi <- function(
     contemporaneous = c(
       "default", "correlated", "orthogonal", "fixed", "unique"
     ),
+    scale = FALSE,
+    output_scale = c("standardized", "raw", "fitted"),
+    conf_level = 0.95,
+    dfcom = Inf,
     keep_imputations = FALSE,
     keep_fits = FALSE,
     mice_args = list(),
     mlvar_args = list()) {
 
-  if (estimator != "lmer"){
-    stop("mlvar_mi() supports only estimator = 'lmer'.")
+  if (!identical(estimator, "lmer")) {
+    stop("mlvar_mi() supports only estimator = 'lmer'.", call. = FALSE)
   }
   if (!identical(AR, FALSE)) {
-    stop("mlvar_mi() supports only AR = FALSE.")
+    stop("mlvar_mi() supports only AR = FALSE.", call. = FALSE)
   }
 
   imp_format <- match.arg(tolower(imp_format), choices = c("long", "wide"))
-
+  output_scale <- match.arg(tolower(output_scale), choices = c("standardized", "raw", "fitted"))
+  checker(conf_level = conf_level)
 
   imputations <- mlvar_impute(
     data = data,
@@ -48,16 +53,22 @@ mlvar_mi <- function(
     estimator = estimator,
     AR = AR,
     temporal = temporal,
-    contemporaneous = contemporaneous
+    contemporaneous = contemporaneous,
+    scale = scale
   )
 
   pooled <- mlvar_pool(
-    fits = fits
+    fits = fits,
+    conf_level = conf_level,
+    dfcom = dfcom,
+    output_scale = output_scale
   )
 
   out <- list(
     call = match.call(),
-    results = pooled$results
+    results = pooled$results,
+    output_scale = pooled$output_scale,
+    scaled_fits = pooled$scaled_fits
   )
 
   if (keep_imputations) {
@@ -124,16 +135,25 @@ mlvar_fits <- function(
     network_vars,
     idvar,
     lags = 1,
-    AR,
-    estimator = c("default", "lmer", "lm", "Mplus"),
+    AR = FALSE,
+    estimator = "lmer",
     temporal = c(
       "default", "correlated", "orthogonal", "fixed", "unique"
     ),
     contemporaneous = c(
       "default", "correlated", "orthogonal", "fixed", "unique"
     ),
+    scale = FALSE,
     mlvar_args = list()) {
-  estimator <- match.arg(estimator)
+
+  if (!identical(estimator, "lmer")) {
+    stop("mlvar_fits() supports only estimator = 'lmer'.", call. = FALSE)
+  }
+
+  if (!identical(AR, FALSE)) {
+    stop("mlvar_fits() supports only AR = FALSE.", call. = FALSE)
+  }
+
   temporal <- match.arg(temporal)
   contemporaneous <- match.arg(contemporaneous)
 
@@ -146,7 +166,9 @@ mlvar_fits <- function(
       estimator = estimator,
       AR = AR,
       temporal = temporal,
-      contemporaneous = contemporaneous
+      contemporaneous = contemporaneous,
+      scale = scale,
+      scaleWithin = FALSE
     ),
     extra = mlvar_args,
     arg_name = "mlvar_args"

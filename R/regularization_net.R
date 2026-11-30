@@ -33,8 +33,9 @@
 #'   \item{`"mat_based"`}{Uses log-likelihood based on the sample correlation matrix.}
 #' }
 #' @param means Optional vector of variable means of the scaled raw data when no
-#' variables are treated as ordered. This argument is primarily intended for
-#' internal integration purposes (e.g., with \pkg{bootnet}) and should usually
+#' network variables are treated as ordered. standardized with the means and standard
+#' deviations of the observed values, as done by scale(). This argument is primarily
+#' intended for internal integration purposes (e.g., with \pkg{bootnet}) and should usually
 #' not be specified by users directly. It is only used when
 #' `likelihood = "obs_based"` and both raw data via `data` and a user-supplied
 #' matrix via `mat` are provided, as the means are not estimated from the data in
@@ -219,6 +220,11 @@
 #' network complexity - but may still be preferred in such cases due to its much
 #' faster runtime.
 #'
+#' When `auxiliary_vars` are used, they inform the estimation of the
+#' correlation matrix and the means, but the observed-data log-likelihood used
+#' for model selection (`likelihood = "obs_based"`) is computed for the network
+#' variables only.
+#'
 #' @references
 #' \insertAllCited{}
 #'
@@ -310,12 +316,11 @@ regularization_net <- function(data = NULL, ns = NULL, mat = NULL,
   auxiliary_vars <- chosen_vars_handling(vars = auxiliary_vars, data = data, mat = mat, type = "auxiliary")
   checker(network_vars = network_vars, auxiliary_vars = auxiliary_vars, data = data, called_from = "after_network_vars_check")
 
-  # If observed-data loglikelihood is used, scale data to have mean 0 and sd 1; data must be provided
-  # and all variables must be treated as continuous
+  # Checks for the observed-data log-likelihood: data must be provided and all network variables must be treated as continuous
   if (likelihood == "obs_based"){
     if (any(rep_len(ordered, length(network_vars))[seq_along(network_vars)])) {
-    stop("Calculation of the observed data loglikelihood is only implemented for data
-         treated as continuous. ")
+    stop("Calculation of the observed data loglikelihood is only implemented for data treated as continuous.",
+         call. = FALSE)
     } else if (is.null(data)){
       stop("Calculation of the observed data loglikelihood is only implemented when data is provided.")
     } else if (!is.null(data) & !is.null(mat) & is.null(means)){

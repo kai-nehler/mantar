@@ -1,5 +1,27 @@
-mlvar_pool <- function(fits, conf_level = 0.95, dfcom = Inf) {
+mlvar_pool <- function(fits, conf_level = 0.95, dfcom = Inf,
+                       output_scale = c("standardized", "raw", "fitted")) {
+
   checker(conf_level = conf_level)
+  output_scale <- match.arg(output_scale)
+
+  scaled <- lapply(fits$fits, function(x) x$input$scaled)
+  within <- lapply(fits$fits, function(x) x$input$scaleWithin)
+
+  if (any(vapply(c(scaled, within), is.null, logical(1)))) {
+    stop("The mlVAR fits contain no scaling information. ",
+         "Please update mlVAR.", call. = FALSE)
+  }
+  if (any(unlist(within))) {
+    stop("mlvar_pool() does not support scaleWithin = TRUE.", call. = FALSE)
+  }
+  scaled <- unlist(scaled)
+  if (length(unique(scaled)) != 1L) {
+    stop("All fits must use the same `scale` setting.", call. = FALSE)
+  }
+  scaled <- scaled[[1]]
+  k <- mlvar_scale_factors(fits$fits, scaled, output_scale)
+  # Intercepts can only be pooled when nothing is rescaled
+  transform_mu <- any(vapply(k, function(x) any(x != 1), logical(1)))
 
   if (fits$fits[[1]]$input$estimator != "lmer") {
     stop("mlvar_pool() supports only estimator = 'lmer'.", call. = FALSE)
@@ -8,7 +30,25 @@ mlvar_pool <- function(fits, conf_level = 0.95, dfcom = Inf) {
     stop("mlvar_pool() supports only AR = FALSE.")
   }
 
-  mu <- lapply(fits$fits, function(x) x$results$mu)
+  mu <- Map(function(fit, k) {
+    x <- fit$results$mu
+    x$SD <- x$SD * k
+    x
+  }, fits$fits, k)
+
+  if (transform_mu) {
+    # The intercept is conditional on the uncentered person means; it
+    # cannot be rescaled by multiplication (see documentation).
+    mu_pooled <- mu[[1]]
+    for (el in c("mean", "SE", "lower", "upper", "P")) {
+      mu_pooled[[el]] <- rep(NA_real_, length(mu_pooled$mean))
+    }
+    mu_pooled$subject <- lapply(mu_pooled$subject, function(x) {
+      x[] <- NA_real_
+      x
+    })
+    mu_table <- NULL
+  } else {
 
   # Gemeinsamen Intercept für jeden Knoten nach Rubin poolen
   mu_table <- pool_rubin(
@@ -25,17 +65,19 @@ mlvar_pool <- function(fits, conf_level = 0.95, dfcom = Inf) {
     index = seq_along(mu[[1]]$mean)
   )
 
-  # Varianz der zufälligen Intercepts mitteln und als SD ausgeben
-  mu_pooled$SD <- sqrt(pool_mean(lapply(mu, function(x) x$SD^2)))
-
   # Für jede Person ihren Intercept-Vektor über die Imputationen mitteln
   mu_pooled$subject <- lapply(seq_along(mu[[1]]$subject), function(i) {
     pool_mean(lapply(mu, function(x) x$subject[[i]]))
   })
+  }
 
+  # Varianz der zufälligen Intercepts mitteln und als SD ausgeben
+  mu_pooled$SD <- sqrt(pool_mean(lapply(mu, function(x) x$SD^2)))
   mu_pooled$imp_infos_table <- mu_table
 
-  gamma_omega <- lapply(fits$fits, function(x) x$results$Gamma_Omega_mu)
+  gamma_omega <- Map(function(fit, k) {
+    rescale_mlvar_entry(fit$results$Gamma_Omega_mu, k)
+  }, fits$fits, k)
   gamma_omega_pooled <- pool_mlvar_gamma(gamma_omega, conf_level, dfcom)
 
 
@@ -52,10 +94,8 @@ mlvar_pool <- function(fits, conf_level = 0.95, dfcom = Inf) {
     omega_pooled[[component]]$mean[] <- omega_derived[[component]]$mean
   }
 
-  beta <- lapply(
-    fits$fits,
-    function(x) x$results$Beta
-  )
+  beta <- Map(function(fit, k) rescale_mlvar_entry(fit$results$Beta, k),
+              fits$fits, k)
 
   # Alle Beta-Einträge poolen, einschließlich der autoregressiven Diagonale
   beta_table <- pool_rubin(
@@ -92,7 +132,13 @@ mlvar_pool <- function(fits, conf_level = 0.95, dfcom = Inf) {
     Beta = beta_pooled
   )
 
-  theta <- lapply(fits$fits, function(x) x$results$Theta)
+  theta <- Map(function(fit, k) {
+    x <- fit$results$Theta
+    x$cov$mean <- rescale_cov(x$cov$mean, k)
+    x$cov$subject <- lapply(x$cov$subject, rescale_cov, k = k)
+    x
+  }, fits$fits, k)
+
   theta_pooled <- theta[[1]]
   is_fixed_theta <- FALSE
 
@@ -123,11 +169,13 @@ mlvar_pool <- function(fits, conf_level = 0.95, dfcom = Inf) {
 
   } else {
     # "correlated" oder "orthogonal": gerichtete Regressionsgewichte poolen
-    gamma_theta <- lapply(fits$fits, function(x) x$results$Gamma_Theta)
+    gamma_theta <- Map(function(fit, k) {
+      rescale_mlvar_entry(fit$results$Gamma_Theta, k)
+    }, fits$fits, k)
     gamma_theta_pooled <- pool_mlvar_gamma(gamma_theta, conf_level, dfcom)
 
     # Random-Slope-Varianzen aus allen Modellblöcken jeder Imputation lesen
-    slope_vars <- lapply(fits$fits, function(fit) {
+    slope_vars <- Map(function(fit, k) {
       vars <- fit$results$Gamma_Theta$SD
       vars[] <- 0
 
@@ -138,8 +186,9 @@ mlvar_pool <- function(fits, conf_level = 0.95, dfcom = Inf) {
         vars[i, as.character(slopes$var1)] <- slopes$vcov
       }
 
-      vars
-    })
+      # Varianzen: Faktor (k_i / k_j)^2
+      rescale_coef(rescale_coef(vars, k), k)
+    }, fits$fits, k)
 
     gamma_theta_pooled$SD[] <- sqrt(pool_mean(slope_vars))
 
@@ -150,10 +199,9 @@ mlvar_pool <- function(fits, conf_level = 0.95, dfcom = Inf) {
     }
 
     # Eine gepoolte Residualvarianz je Knoten aus der zweiten Modellstufe
-    resid_var <- pool_mean(lapply(fits$fits, function(x) {
-      models <- x$output$contemporaneous
-      vapply(models, stats::sigma, numeric(1))^2
-    }))
+    resid_var <- pool_mean(Map(function(fit, k) {
+      vapply(fit$output$contemporaneous, stats::sigma, numeric(1))^2 * k^2
+    }, fits$fits, k))
 
     # Gruppe und Personen verwenden dieselben knotenweisen Residualvarianzen
     group_derived <- derive_mlvar_network(gamma_theta_pooled$mean, resid_var)
@@ -169,13 +217,14 @@ mlvar_pool <- function(fits, conf_level = 0.95, dfcom = Inf) {
     cutoff <- 10 * sum(diag(group_derived$cov$mean))
 
     for (i in seq_along(subject_derived)) {
-      if (sum(diag(subject_derived[[i]]$cov$mean)) <= cutoff) next
+      trace_i <- sum(diag(subject_derived[[i]]$cov$mean))
+      if (is.na(trace_i) || is.na(cutoff) || trace_i <= cutoff) next
 
-      posthoc_cov <- lapply(fits$fits, function(fit) {
+      posthoc_cov <- Map(function(fit, k) {
         rows <- as.character(fit$data[[idvar]]) == ids[i]
         res <- fit$step1_residuals[rows, nodes, drop = FALSE]
-        stats::cov(res, use = "pairwise.complete.obs")
-      })
+        rescale_cov(stats::cov(res, use = "pairwise.complete.obs"), k)
+      }, fits$fits, k)
 
       subject_derived[[i]] <- convert_mlvar_matrix(pool_mean(posthoc_cov), "cov")
     }
@@ -203,7 +252,7 @@ mlvar_pool <- function(fits, conf_level = 0.95, dfcom = Inf) {
 
   results$Theta <- theta_pooled
 
-  list(results = results)
+  list(results = results, output_scale = output_scale, scaled_fits = scaled)
 }
 
 
@@ -214,6 +263,65 @@ update_mlvar_array <- function(x, pooled, index) {
   x$upper[index] <- pooled$upper
   x$P[index] <- pooled$p
   x
+}
+
+
+#' Raw-scale SD per node of one imputed dataset, computed as in mlVAR
+#' @noRd
+mlvar_raw_sd <- function(fit) {
+  vars <- fit$input$vars
+  if (isTRUE(fit$input$scaled)) return(fit$input$scale_sds[vars])
+
+  dat <- fit$input$originalData
+  keep <- !is.na(dat[[fit$input$idvar]]) &
+    !is.na(dat[[fit$input$dayvar]]) &
+    !is.na(dat[[fit$input$beepvar]])
+  sds <- vapply(dat[keep, vars, drop = FALSE], stats::sd, numeric(1),
+                na.rm = TRUE)
+  sds[sds == 0] <- 1   # as in mlVAR
+  sds
+}
+
+#' Nodewise multipliers that bring each fit onto the output scale
+#' @noRd
+mlvar_scale_factors <- function(fit_list, scaled, output_scale) {
+  vars <- fit_list[[1L]]$input$vars
+  ones <- rep(list(stats::setNames(rep(1, length(vars)), vars)),
+              length(fit_list))
+  if (output_scale == "fitted") return(ones)
+
+  raw_sd <- lapply(fit_list, mlvar_raw_sd)
+  to_raw <- if (scaled) raw_sd else ones
+  if (output_scale == "raw") return(to_raw)
+
+  pooled_sd <- sqrt(pool_mean(lapply(raw_sd, function(s) s^2)))
+  lapply(to_raw, function(k) k / pooled_sd)
+}
+
+#' [i, j] * k_i / k_j  (rows = outcome; works for matrices and 3D arrays)
+#' @noRd
+rescale_coef <- function(x, k) sweep(sweep(x, 1L, k, "*"), 2L, k, "/")
+
+#' [i, j] * k_i * k_j
+#' @noRd
+rescale_cov <- function(x, k) sweep(sweep(x, 1L, k, "*"), 2L, k, "*")
+
+#' Rescale mean, SE, SD and subject matrices of a coefficient entry
+#' @noRd
+rescale_mlvar_entry <- function(x, k) {
+  for (el in c("mean", "SE", "SD")) {
+    if (!is.null(x[[el]])) x[[el]] <- rescale_coef(x[[el]], k)
+  }
+  if (!is.null(x$subject)) x$subject <- lapply(x$subject, rescale_coef, k = k)
+  x
+}
+
+#' NA network with the dimensions and node names of `template`
+#' @noRd
+na_mlvar_network <- function(template) {
+  template[] <- NA_real_
+  missing <- list(mean = template)
+  list(cov = missing, cor = missing, prec = missing, pcor = missing)
 }
 
 #' Pool the directed off-diagonal coefficients of an mlVAR gamma matrix
@@ -248,6 +356,12 @@ pool_mlvar_gamma <- function(gamma, conf_level, dfcom) {
 #' Derive mlVAR network matrices from nodewise regression coefficients
 #' @noRd
 derive_mlvar_network <- function(gamma, resid_var) {
+  if (anyNA(gamma) || anyNA(resid_var)) {
+    warning("Network could not be derived because pooled parameters ",
+            "are NA.", call. = FALSE)
+    return(na_mlvar_network(gamma))
+  }
+
   prec <- sweep(diag(nrow(gamma)) - gamma, 1L, resid_var, "/")
   prec <- correct_mlvar_matrix(prec)
 
@@ -265,10 +379,7 @@ derive_omega_mu <- function(gamma, mu_sd) {
       call. = FALSE
     )
 
-    # Dimensionen und Knotennamen für alle vier Ausgaben erhalten
-    gamma[] <- NA_real_
-    missing <- list(mean = gamma)
-    return(list(cov = missing, cor = missing, prec = missing, pcor = missing))
+    return(na_mlvar_network(gamma))
   }
 
   derive_mlvar_network(gamma, resid_var = mu_sd^2)
@@ -277,13 +388,18 @@ derive_omega_mu <- function(gamma, mu_sd) {
 #' Convert a covariance or precision matrix to mlVAR matrix representations
 #' @noRd
 convert_mlvar_matrix <- function(mat, type = c("prec", "cov")) {
+
+  if (anyNA(mat)) return(na_mlvar_network(mat))
+
   type <- match.arg(type)
   node_names <- dimnames(mat)
+  mat <- correct_mlvar_matrix(mat)
 
-  if (min(eigen(mat, symmetric = TRUE, only.values = TRUE)$values) <= 0) {
-    warning("Pooled ", type, " matrix corrected with nearPD().", call. = FALSE)
-    mat <- as.matrix(Matrix::nearPD(mat, keepDiag = TRUE)$mat)
-    dimnames(mat) <- node_names
+  if (min(eigen(mat, symmetric = TRUE, only.values = TRUE)$values) <=
+      sqrt(.Machine$double.eps)) {
+    warning("Pooled ", type, " matrix is singular; returning NA.",
+            call. = FALSE)
+    return(na_mlvar_network(mat))
   }
 
   if (type == "prec") {
@@ -392,8 +508,9 @@ summarize_pooled <- function(pooled, conf_level = 0.95) {
 #'
 #' @details
 #' All estimate and standard-error objects must have the same dimensions
-#' and names. Parameters are pooled independently. Non-finite estimates
-#' or standard errors are not silently removed.
+#' and names. Parameters are pooled independently. arameters with non-finite
+#' estimates or standard errors, or zero within-imputation variance, are
+#' returned as NA with a warning.
 #'
 #' @noRd
 pool_rubin <- function(estimates, ses, dfcom = Inf) {
@@ -549,6 +666,14 @@ pool_rubin <- function(estimates, ses, dfcom = Inf) {
     }
   }
 
+  failed <- is.na(pooled[, "estimate"])
+  if (any(failed)) {
+    warning("Rubin pooling not possible for: ",
+            paste(term[failed], collapse = ", "),
+            " (non-finite estimates/SEs or zero within-variance). ",
+            "Returning NA.", call. = FALSE)
+  }
+
   # Assemble the MICE-like table: one row per parameter.
   out <- data.frame(
     term = term,
@@ -613,8 +738,9 @@ pool_rubin <- function(estimates, ses, dfcom = Inf) {
 #' adjustment when \code{dfcom} is finite.
 #'
 #' All imputations must estimate the same parameter, and each estimate
-#' must have a corresponding valid standard error. Non-finite values are
-#' treated as errors.
+#' must have a corresponding valid standard error. Parameters with
+#' non-finite estimates or standard errors, or zero within-imputation
+#' variance, are returned as NA with a warning.
 #'
 #' @noRd
 pool_rubin_scalar <- function(q, se, dfcom = Inf) {
@@ -637,15 +763,22 @@ pool_rubin_scalar <- function(q, se, dfcom = Inf) {
     stop("Rubin pooling requires at least two imputations.", call. = FALSE)
   }
 
-  # do not silently drop failed or invalid estimates
-  if (any(!is.finite(q)) || any(!is.finite(se)) || any(se < 0)) {
-    stop("`q` and `se` must be finite, and `se` must be non-negative.",
-      call. = FALSE)
-  }
-
   # dfcom can be Inf, but otherwise must be a positive scalar.
   if (!is.numeric(dfcom) || length(dfcom) != 1L || is.na(dfcom) || dfcom <= 0) {
     stop("`dfcom` must be a positive number or `Inf`.", call. = FALSE)
+  }
+
+  # Result for parameters that cannot be pooled
+  na_result <- c(nimp = nimp, estimate = NA_real_, ubar = NA_real_,
+                 b = NA_real_, t = NA_real_, dfcom = dfcom, df = NA_real_,
+                 riv = NA_real_, lambda = NA_real_, fmi = NA_real_)
+
+  # failed estimates: return NA (warning is issued in pool_rubin())
+  if (any(!is.finite(q)) || any(!is.finite(se))) return(na_result)
+
+  # negative SEs indicate a programming error, not an estimation problem
+  if (any(se < 0)) {
+    stop("`se` must be non-negative.", call. = FALSE)
   }
 
   # average of the estimates across imputations as estimate
@@ -660,11 +793,7 @@ pool_rubin_scalar <- function(q, se, dfcom = Inf) {
   # Total variance combines within- and between-imputation uncertainty.
   t <- ubar + (1 + 1 / nimp) * b
 
-  if (ubar == 0 || t == 0) {
-    stop("Pooling is undefined when the within- or total variance is zero.",
-      call. = FALSE
-    )
-  }
+  if (ubar == 0) return(na_result)
 
   # relative increase in variance due to missing data
   riv <- (1 + 1 / nimp) * b / ubar

@@ -1,3 +1,37 @@
+# mantar (0.3.2.9000 - development version)
+
+## Bug fixes
+* `cor_calc()` ignored the `maxit` argument when using stacked multiple imputation and always used 10 iterations.
+* With stacked multiple imputation, variables treated as ordered were silently analyzed with Pearson instead of polychoric/polyserial correlations when their names were not syntactically valid (e.g., contained spaces).
+* The means used in the observed-data log-likelihood (`likelihood = "obs_based"` in `regularization_net()`) are now rescaled consistently with the data.
+* The validation of `ns` was skipped in `neighborhood_net()` when both `data` and `mat` were provided.
+* The validation of `n` was skipped in `regression_opt()` when `data` was provided.
+* The returned `cor_method` matrix contained auxiliary variables; it now only covers the network variables.
+
+## New defaults
+* `imp_method` now defaults to `NULL` in `cor_calc()`, `neighborhood_net()`, `regularization_net()`, and `regression_opt()`, which uses the default methods of `mice` for each variable type. Numeric variables are still imputed with predictive mean matching, so results for numeric data are unchanged.
+* `ordered` now only refers to the variables in `network_vars`. Supplying one entry per network and auxiliary variable still works but triggers a warning, and the entries for auxiliary variables are ignored.
+* `regression_opt()` now uses `missing_handling = "two-step-em"` by default, consistent with `neighborhood_net()` and `regularization_net()`. To reproduce earlier results, set `missing_handling = "stacked-mi"` explicitly.
+* When both `data` and `mat` are supplied to `regression_opt()`, `mat` is now used for the regression and `data` only to compute `n`, consistent with `neighborhood_net()` and `regularization_net()`.
+* Auxiliary variables are no longer standardized before missing-data handling. This only affects the auxiliary variables in the returned imputed data, not the estimated correlations.
+
+## New arguments and logic
+* `imp_method` now accepts one imputation method per variable in `network_vars` and `auxiliary_vars`. Setting an entry to `"polr"` imputes a numeric variable as ordered categorical.
+* `auxiliary_vars` can now only be used with `missing_handling = "two-step-em"` or `"stacked-mi"` and only when at least one network variable contains missing values.
+* Added a validation of `nimp`.
+
+## New features
+* Unordered categorical variables (factors or character vectors) can now be used as auxiliary variables when using stacked multiple imputation.
+* Ordered factors can now be used as network and auxiliary variables. They are converted to integer scores following the order of their levels.
+* A warning is now issued for binary network variables, as partial correlation networks assume (latent) continuous variables.
+* Added function `network_density()` to compute the density of undirected and directed networks. It is now also used by the `summary()` methods.
+
+## Refinements
+* The iteration log of `mice` is no longer printed during stacked multiple imputation.
+* Improved several error messages.
+* Arguments shared with `cor_calc()` are now documented once and inherited by `neighborhood_net()`, `regularization_net()`, and `regression_opt()`, which now refer to `cor_calc()` for details on missing-data handling.
+* Added tests for auxiliary variables, ordered factors, imputation methods, and binary network variables.
+
 # mantar 0.3.2
 
 ## Refinements

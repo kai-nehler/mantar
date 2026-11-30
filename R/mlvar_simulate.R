@@ -21,7 +21,7 @@
 #'   When supplied, `temporal_sparsity` and `temporal_prop_positive` are ignored
 #'   with a message; temporal random-effect settings remain in effect.
 #' @param temporal_beta_re_sd_range Lower and upper bounds for the random-effect
-#'   SDs of person-specific temporal regression coefficients; default `c(.1, 1)`.
+#'   SDs of person-specific temporal regression coefficients; default `c(.1, .5)`.
 #' @param temporal_re_correlation_sparsity Proportion of zero off-diagonal
 #'   marginal correlations among temporal random slopes. A value of `1`
 #'   makes these slopes mutually uncorrelated. Mean-slope correlations are zero.
@@ -35,10 +35,10 @@
 #'   the population network. Ignored if `theta_fixed` is supplied.
 #' @param theta_var Positive vector of `nnode` innovation variances; default
 #'   `rep(1, nnode)`. If `theta_fixed` is provided, `theta_var` is ignored and
-#'   replaced by `diag(theta_fixed)` with a message
+#'   replaced by `diag(theta_fixed)` with a message.
 #' @param theta_fixed Optional positive-definite `nnode` x `nnode`
 #'   innovation covariance matrix. Overrides `contemporaneous_sparsity` and
-#'   `theta_var` with a message Supplying it for `"random_ggm"` causes an
+#'   `theta_var` with a message. Supplying it for `"random_ggm"` causes an
 #'   error because its population covariance is computed from individual draws.
 #' @param contemporaneous_pcor_re_sd_range Lower and upper bounds for the
 #'   random-effect SDs of unique contemporaneous partial-correlation edges.
@@ -66,7 +66,7 @@
 #' @param only_nets If `TRUE`, return population and person-specific model
 #'   matrices without simulating the time-series observations.
 #'
-#' @return An `mlGVARsim`-like object. `model_parameter$generation_info` reports requested and
+#' @return An `mlGVARsim`-like object. `model_parameters$generation_info` reports requested and
 #'   realized sparsities and the final random-effect SDs after possible shrinking.
 #'
 #' @details
@@ -74,15 +74,18 @@
 #' Compared with `modnets::mlGVARsim()`, this function omits moderation
 #' effects. It retains person-specific means, temporal coefficients, and
 #' contemporaneous innovation covariance matrices, as well as a burn-in
-#' period. When `beta_fixed` is generated, candidate population matrices
-#' are drawn until the VAR(1) stationarity condition is met.
+#' period. When `beta_fixed` is generated, it is scaled to a spectral
+#' radius of at most 0.8, which guarantees stationarity.
 #'
-#' The function first sets up the population parameters. If `beta_fixed`
-#' is generated, candidate temporal coefficient matrices are drawn until
-#' a stationary matrix is obtained. Person-specific innovation covariances
-#' are determined by `contemporaneous`. For `"random_ggm"`, the population
-#' innovation covariance is defined as the average of the generated
-#' person-specific covariance matrices.
+#' The function first sets up the population parameters. Person-specific
+#' innovation covariances are determined by `contemporaneous`. For
+#' `"random_ggm"`, the population innovation covariance is defined as
+#' the average of the generated person-specific covariance matrices.
+#'
+#' Population GGMs are generated from a diagonally dominant precision
+#' matrix (diagonal = 1.5 times the absolute row sum). Partial
+#' correlations therefore become smaller as the number of edges per node
+#' increases.
 #'
 #' The function then draws person-specific means and temporal coefficients.
 #' If any person's temporal matrix is nonstationary, the function reduces
@@ -91,6 +94,12 @@
 #' temporal coefficients. For `"orthogonal_re"`, a separate step reduces
 #' the contemporaneous random-effect SDs if a person's precision matrix
 #' fails the positive-definiteness check.
+#'
+#' Because only stationary (and, for `"orthogonal_re"`, positive-definite)
+#' person-specific draws are accepted, the realized random-effect
+#' distributions are truncated. The reported random-effect SDs are those
+#' of the untruncated normal distributions; see
+#' `generation_info$shrinkage` for how often draws were rejected.
 #'
 #' Each time series starts at the person's node means. The first 100
 #' observations are discarded as burn-in, leaving `ntime` observations
@@ -103,7 +112,7 @@ mlvar_simulate <- function(
   ntime = 50, nperson = 10, nnode = 3, lag = 1,
   # Temporal population network and its random effects
   temporal_sparsity = 0.5,
-  temporal_prop_positive = 0.5,
+  temporal_prop_positive = 0.8,
   beta_fixed = NULL,
   temporal_beta_re_sd_range = c(0.1, 0.5),
   temporal_re_correlation_sparsity = 0.5,
@@ -280,7 +289,8 @@ mlvar_simulate <- function(
     n_contemporaneous_shrink <- n_contemporaneous_shrink + 1L
     if (n_contemporaneous_shrink >= max_shrink_attempts) {
       stop("Could not generate positive-definite individual contemporaneous ",
-           "networks within max_shrink_attempts.")
+           "networks within max_shrink_attempts.",
+           call. = FALSE)
     }
     population$contemporaneous_pcor_re_sd_current <-
       population$contemporaneous_pcor_re_sd_current *
@@ -301,8 +311,9 @@ mlvar_simulate <- function(
 
   # Repeat person-specific mean and temporal draws; if all individual
   # temporal networks are stationary, simulate their time series.
-  # A failed stationarity OR data-magnitude check applies the SAME shrink
-  # step below before resampling all individual means and temporal slopes.
+  # A failed stationarity check applies the shrink step below before
+  # resampling all individual means and temporal slopes. Large simulated
+  # values (absolute value > 100) only trigger a warning.
   repeat {
 
     # Draw person-specific means and temporal matrices; check all matrices.
@@ -314,11 +325,13 @@ mlvar_simulate <- function(
       omega = population$omega
     )
 
-    # Only draw observations if ALL person-specific temporal matrices are stationary.
-    if (temporal_subjects$stationary) {
+    # With one person, the draws are replaced by population values below,
+    # so their stationarity is irrelevant.
+    if (temporal_subjects$stationary || nperson == 1L) {
       # For one person, use population parameters rather than individual draws.
       if (nperson == 1L) {
-        warning("nperson = 1: person-specific parameters equal population parameters")
+        warning("nperson = 1: person-specific parameters equal population parameters",
+                call. = FALSE)
         temporal_subjects$person_means <- matrix(population$mu_fixed, nrow = 1)
         temporal_subjects$person_betas <- array(
           matrix(population$beta_fixed, nnode, nnode),
@@ -369,28 +382,30 @@ mlvar_simulate <- function(
       # Check whether any simulated network variable are infinite
       # and if they are - stop the process
       if (any(!is.finite(as.matrix(data[, seq_len(nnode), drop = FALSE])))) {
-        stop("Simulation produced non-finite observations.")
+        stop("Simulation produced non-finite observations.",
+             call. = FALSE)
       }
       # absolute value greater than 100 represent very large value with means at 0
       # however instead of just quitting as in modnets only return a value as the means
       # could be for example 100, which would make this a normal value
       if (any(abs(data[, seq_len(nnode), drop = FALSE]) > 100)) {
-        warning("Simulation produced observations with absolute values above 100.
-                Check creating values to make sure that these are realistic values.")
+        warning("Simulation produced observations with absolute values above ",
+                "100. Check the generating parameters to make sure these ",
+                "values are realistic.", call. = FALSE)
       }
       break
     }
 
-    # Common failure handler, reached when:
-    # (a) at least one person-specific temporal matrix is nonstationary, OR
-    # (b) at least one simulated observation has absolute value > 100.
+    # Failure handler, reached when at least one person-specific
+    # temporal matrix is nonstationary.
     # Always shrink temporal RE SDs; shrink population$beta_fixed only if
     # requested. Random-intercept SDs and contemporaneous covariances remain unchanged.
     # The next repeat iteration redraws all person means and temporal coefficients.
     n_temporal_shrink <- n_temporal_shrink + 1
     if (n_temporal_shrink >= max_shrink_attempts) {
-      stop("Could not generate stationary individual VAR networks and ",
-           "acceptable time series within max_shrink_attempts.")
+      stop("Could not generate stationary individual VAR networks ",
+           "within max_shrink_attempts.",
+           call. = FALSE)
     }
     # Fixed temporal effects can remain unchanged while temporal RE SDs shrink.
     if (shrink_temporal_fixed) {
@@ -437,11 +452,12 @@ mlvar_simulate <- function(
   if (shrink_temporal_fixed && n_temporal_shrink > 0 &&
       !is.null(beta_fixed_input)) {
     warning(
-      "The supplied beta_fixed was shrunk to obtain stationary individual networks
-      (total factor ", signif(shrink_temporal_fixed_factor^n_temporal_shrink, 3),
-      ") because shrink_temporal_fixed = TRUE.",
-      call. = FALSE
-    )
+        "The supplied beta_fixed was shrunk to obtain stationary individual ",
+        "networks (total factor ",
+        signif(shrink_temporal_fixed_factor^n_temporal_shrink, 3),
+        ") because shrink_temporal_fixed = TRUE.",
+        call. = FALSE
+      )
   }
 
   # Output
@@ -542,8 +558,6 @@ mlvar_simulate <- function(
 
   # Store requested sparsities, realized sparsities, final random-effect SDs, and shrinking counts.
   model_parameters$generation_info <- list(
-    # Number of rejected population temporal matrices before a stationary draw.
-    n_beta_fixed_redraws = population$n_beta_fixed_redraws,
     # Sparsity proportions specified as simulation arguments.
     requested_sparsity = list(
       temporal = if (is.null(beta_fixed_input)) temporal_sparsity else NA_real_,
@@ -742,60 +756,41 @@ setup_population <- function(
   mu_fixed <- stats::rnorm(nnode, mean = 0, sd = fixed_mean_sd)
 
   # Later simulation steps use the temporal coefficients as a vector.
-  n_beta_fixed_redraws <- 0L
-
   if (!is.null(beta_fixed)) {
     radius <- max(Mod(eigen(beta_fixed, only.values = TRUE)$values))
 
     if (radius >= 1) {
-      stop("Supplied beta_fixed is not stationary (spectral radius >= 1).")
+      stop("Supplied beta_fixed is not stationary (spectral radius >= 1).",
+           call. = FALSE)
     }
 
     beta_fixed <- as.vector(beta_fixed)
   } else {
-    max_beta_fixed_attempts <- 10000L
     n_nonzero <- n_temporal - round(n_temporal * temporal_sparsity)
+    beta_fixed <- numeric(n_temporal)
 
-    for (attempt in seq_len(max_beta_fixed_attempts)) {
-      beta_fixed <- numeric(n_temporal)
-
-      if (n_nonzero > 0L) {
-        nonzero_index <- sample.int(n_temporal, n_nonzero)
-        signs <- sample(
-          c(-1, 1), n_nonzero, replace = TRUE,
-          prob = c(1 - temporal_prop_positive, temporal_prop_positive)
-        )
-        beta_fixed[nonzero_index] <- signs * abs(stats::rnorm(n_nonzero))
-      }
-
-      # Scale all coefficients by the same factor to preserve their relative
-      # magnitudes, signs, and zero pattern.
-      beta_matrix <- matrix(beta_fixed, nnode, nnode)
-      radius <- max(Mod(eigen(beta_matrix, only.values = TRUE)$values))
-
-      if (radius > 0.8) {
-        beta_fixed <- beta_fixed * (0.8 / radius)
-        beta_matrix <- matrix(beta_fixed, nnode, nnode)
-        radius <- max(Mod(eigen(beta_matrix, only.values = TRUE)$values))
-      }
-
-      if (radius < 1) break
-
-      n_beta_fixed_redraws <- n_beta_fixed_redraws + 1L
+    if (n_nonzero > 0L) {
+      nonzero_index <- sample.int(n_temporal, n_nonzero)
+      signs <- sample(
+        c(-1, 1), n_nonzero, replace = TRUE,
+        prob = c(1 - temporal_prop_positive, temporal_prop_positive)
+      )
+      beta_fixed[nonzero_index] <- signs * abs(stats::rnorm(n_nonzero))
     }
 
-    if (radius >= 1) {
-      stop(
-        "Could not generate a stationary population temporal matrix after ",
-        max_beta_fixed_attempts, " attempts. Check temporal_sparsity and nnode."
-      )
+    # Scale all coefficients by the same factor to a spectral radius of at
+    # most 0.8. This guarantees stationarity and preserves the relative
+    # magnitudes, signs, and zero pattern.
+    radius <- max(Mod(eigen(matrix(beta_fixed, nnode, nnode),
+                            only.values = TRUE)$values))
+    if (radius > 0.8) {
+      beta_fixed <- beta_fixed * (0.8 / radius)
     }
   }
 
   list(
     mu_fixed = mu_fixed,
     beta_fixed = beta_fixed,
-    n_beta_fixed_redraws = n_beta_fixed_redraws,
     omega_mu_cor = omega_mu_cor,
     omega_beta_cor = omega_beta_cor,
     omega_cor = omega_cor,
