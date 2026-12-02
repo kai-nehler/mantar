@@ -21,6 +21,7 @@ Suggests:
     mlVAR,
     mvtnorm,
     numDeriv,
+    pan,
     qgraph,
     rmarkdown,
     testthat (>= 3.0.0)

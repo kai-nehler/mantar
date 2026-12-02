@@ -209,7 +209,8 @@ checker <- function(called_from = NULL, ...) {
 
 
   # Check that each supplied flag is a single TRUE or FALSE
-  for (name in intersect(c("only_nets", "shrink_temporal_fixed"), names(args))) {
+  for (name in intersect(c("only_nets", "shrink_temporal_fixed",
+                           "random_lag_slopes"), names(args))) {
     x <- args[[name]]
     if (!is.logical(x) || length(x) != 1L || is.na(x)) {
       stop(name, " must be TRUE or FALSE.")
