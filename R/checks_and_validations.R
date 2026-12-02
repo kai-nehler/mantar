@@ -294,6 +294,94 @@ checker <- function(called_from = NULL, ...) {
     validate_proportion(args[[name]], name, inclusive = FALSE)
   }
 
+
+  # mlVAR: long-format ESM data with person and beep identifiers
+  if (all(c("data", "idvar", "beepvar", "network_vars") %in% names(args))) {
+    data <- args$data
+
+    # Only column names (no indices) are accepted for mlVAR functions
+    if (!is.character(args$network_vars) || length(args$network_vars) == 0L) {
+      stop("'network_vars' must be a character vector of column names.",
+           call. = FALSE)
+    }
+    unknown <- setdiff(args$network_vars, names(data))
+    if (length(unknown) > 0L) {
+      stop("Unknown variable name(s) in 'network_vars': ",
+           paste(unknown, collapse = ", "), call. = FALSE)
+    }
+
+    for (name in c("idvar", "beepvar")) {
+      x <- args[[name]]
+      if (!is.character(x) || length(x) != 1L || !x %in% names(data)) {
+        stop("'", name, "' must be the name of one column in 'data'.",
+             call. = FALSE)
+      }
+    }
+    id_beep <- c(args$idvar, args$beepvar)
+    if (args$idvar == args$beepvar || any(id_beep %in% args$network_vars)) {
+      stop("'idvar' and 'beepvar' must be two different columns that are not ",
+           "part of 'network_vars'.", call. = FALSE)
+    }
+
+    if (anyNA(data[[args$idvar]]) || anyNA(data[[args$beepvar]])) {
+      stop("'idvar' and 'beepvar' must not contain missing values.",
+           call. = FALSE)
+    }
+    beeps <- data[[args$beepvar]]
+    if (!is.numeric(beeps) || any(beeps != round(beeps))) {
+      stop("'beepvar' must contain whole numbers.", call. = FALSE)
+    }
+    if (anyDuplicated(data[, id_beep])) {
+      stop("Each combination of 'idvar' and 'beepvar' must occur only once.",
+           call. = FALSE)
+    }
+
+    # Optional: planned measurement occasions
+    if ("planned_beeps" %in% names(args) && !is.null(args$planned_beeps)) {
+      if (!is.numeric(args$planned_beeps) || anyNA(args$planned_beeps) ||
+          any(args$planned_beeps != round(args$planned_beeps))) {
+        stop("'planned_beeps' must be a vector of whole numbers without ",
+             "missing values.", call. = FALSE)
+      }
+      if (!all(beeps %in% args$planned_beeps)) {
+        stop("'data' contains beeps that are not part of 'planned_beeps'.",
+             call. = FALSE)
+      }
+    }
+
+    # Optional: time-invariant auxiliary variables
+    if ("auxiliary_vars" %in% names(args) && !is.null(args$auxiliary_vars)) {
+      if (!is.character(args$auxiliary_vars)) {
+        stop("'auxiliary_vars' must be NULL or a character vector of column names.",
+             call. = FALSE)
+      }
+      unknown <- setdiff(args$auxiliary_vars, names(data))
+      if (length(unknown) > 0L) {
+        stop("Unknown variable name(s) in 'auxiliary_vars': ",
+             paste(unknown, collapse = ", "), call. = FALSE)
+      }
+      if (any(id_beep %in% args$auxiliary_vars)) {
+        stop("'idvar' and 'beepvar' must not be part of 'auxiliary_vars'.",
+             call. = FALSE)
+      }
+
+      # Must be observed for everyone and constant within persons.
+      # Overlap with network_vars is reported by "after_network_vars_check".
+      for (a in setdiff(args$auxiliary_vars, args$network_vars)) {
+        per_person <- split(data[[a]], data[[args$idvar]])
+        if (any(vapply(per_person, function(x) all(is.na(x)), logical(1)))) {
+          stop("Auxiliary variable '", a, "' is missing for some persons.",
+               call. = FALSE)
+        }
+        if (any(vapply(per_person, function(x) length(unique(x[!is.na(x)])),
+                       integer(1)) > 1L)) {
+          stop("Auxiliary variable '", a, "' is not constant within persons.",
+               call. = FALSE)
+        }
+      }
+    }
+  }
+
   invisible(NULL)
 }
 

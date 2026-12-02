@@ -7,7 +7,7 @@ mlvar_mi <- function(
     maxit,
     imp_format = c("long", "wide"),
     imp_method = NULL,
-    aux_vars = NULL,
+    auxiliary_vars = NULL,
     planned_beeps = NULL,
     window = 1L,
     seed = NULL,
@@ -58,7 +58,7 @@ mlvar_mi <- function(
     maxit = maxit,
     imp_format = imp_format,
     imp_method = imp_method,
-    aux_vars = aux_vars,
+    auxiliary_vars = auxiliary_vars,
     planned_beeps = planned_beeps,
     window = window,
     seed = seed,
@@ -113,7 +113,7 @@ mlvar_impute <- function(
     nimp,
     imp_format = c("long", "wide"),
     imp_method = NULL,
-    aux_vars = NULL,
+    auxiliary_vars = NULL,
     planned_beeps = NULL,
     window = 1L,
     seed = NULL,
@@ -132,6 +132,24 @@ mlvar_impute <- function(
 
   checker(nimp = nimp)
 
+  # mlVAR-specific checks: column names only, person and beep identifiers
+  checker(
+    data = data,
+    idvar = idvar,
+    beepvar = beepvar,
+    network_vars = network_vars,
+    auxiliary_vars = auxiliary_vars,
+    planned_beeps = planned_beeps
+  )
+
+  # Duplicates, overlap and variable types: same checks as cross-sectional
+  checker(
+    network_vars = network_vars,
+    auxiliary_vars = auxiliary_vars,
+    data = data,
+    called_from = "after_network_vars_check"
+  )
+
   if (imp_format == "wide") {
     checker(window = window)
 
@@ -141,7 +159,7 @@ mlvar_impute <- function(
       idvar = idvar,
       beepvar = beepvar,
       network_vars = network_vars,
-      aux_vars = aux_vars,
+      auxiliary_vars = auxiliary_vars,
       planned_beeps = planned_beeps
     )
     imp_data <- shape$wide
@@ -302,38 +320,13 @@ merge_args <- function(fixed, extra, arg_name) {
 #' row in `data` become missing values and are imputed.
 #' @noRd
 mlvar_to_wide <- function(data, idvar, beepvar, network_vars,
-                          aux_vars = NULL, planned_beeps = NULL) {
-  needed <- c(idvar, beepvar, network_vars, aux_vars)
-  missing_cols <- setdiff(needed, names(data))
-  if (length(missing_cols) > 0L) {
-    stop("Columns not found in `data`: ",
-         paste(missing_cols, collapse = ", "), call. = FALSE)
-  }
-  if (anyNA(data[[idvar]]) || anyNA(data[[beepvar]])) {
-    stop("`idvar` and `beepvar` must not contain missing values.",
-         call. = FALSE)
-  }
+                          auxiliary_vars = NULL, planned_beeps = NULL) {
 
   beeps <- data[[beepvar]]
-  if (!is.numeric(beeps) || any(beeps != round(beeps))) {
-    stop("`beepvar` must contain whole numbers.", call. = FALSE)
-  }
-  if (anyDuplicated(data[, c(idvar, beepvar)])) {
-    stop("Each combination of `idvar` and `beepvar` must occur only once.",
-         call. = FALSE)
-  }
 
   # Default grid: every beep that occurs for at least one person
   if (is.null(planned_beeps)) planned_beeps <- beeps
-  if (!is.numeric(planned_beeps) || anyNA(planned_beeps)) {
-    stop("`planned_beeps` must be a numeric vector without missing values.",
-         call. = FALSE)
-  }
   planned_beeps <- sort(unique(planned_beeps))
-  if (!all(beeps %in% planned_beeps)) {
-    stop("`data` contains beeps that are not part of `planned_beeps`.",
-         call. = FALSE)
-  }
 
   ids <- sort(unique(data[[idvar]]))
   row_index <- match(data[[idvar]], ids)
@@ -360,26 +353,11 @@ mlvar_to_wide <- function(data, idvar, beepvar, network_vars,
   }
   wide <- as.data.frame(wide)
 
-  # Time-invariant auxiliary variables: one value per person
-  if (length(aux_vars) > 0L) {
-    for (a in aux_vars) {
-      values <- split(data[[a]], row_index)
-      n_unique <- vapply(values, function(x) length(unique(x[!is.na(x)])),
-                         integer(1))
-      if (any(n_unique > 1L)) {
-        stop("Auxiliary variable '", a, "' is not constant within persons.",
-             call. = FALSE)
-      }
-      person_value <- vapply(values, function(x) {
-        x <- x[!is.na(x)]
-        if (length(x) == 0L) NA else x[1L]
-      }, data[[a]][1L])
-      if (anyNA(person_value)) {
-        stop("Auxiliary variable '", a, "' is missing for some persons.",
-             call. = FALSE)
-      }
-      wide[[a]] <- person_value
-    }
+  # Time-invariant auxiliary variables: first observed value per person
+  for (a in auxiliary_vars) {
+    observed <- !is.na(data[[a]])
+    wide[[a]] <- data[[a]][observed][match(seq_len(n_person),
+                                           row_index[observed])]
   }
 
   list(
@@ -390,7 +368,7 @@ mlvar_to_wide <- function(data, idvar, beepvar, network_vars,
     beepvar = beepvar,
     planned_beeps = planned_beeps,
     network_vars = network_vars,
-    aux_vars = aux_vars
+    auxiliary_vars = auxiliary_vars
   )
 }
 
@@ -415,8 +393,8 @@ mlvar_mtw_predictors <- function(shape, window = 1L) {
 
   # Auxiliary variables predict every network column; they are complete
   # and therefore never imputed themselves.
-  if (length(shape$aux_vars) > 0L) {
-    pred[layout$column, shape$aux_vars] <- 1L
+  if (length(shape$auxiliary_vars) > 0L) {
+    pred[layout$column, shape$auxiliary_vars] <- 1L
   }
 
   pred
@@ -445,7 +423,7 @@ mlvar_to_long <- function(wide, shape) {
     long[[v]] <- as.vector(t(values))        # person-major order
   }
 
-  for (a in shape$aux_vars) {
+  for (a in shape$auxiliary_vars) {
     long[[a]] <- rep(wide[[a]], each = n_beep)
   }
 
