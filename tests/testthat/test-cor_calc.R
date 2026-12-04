@@ -115,9 +115,9 @@ test_that("cor_calc() uses polychoric correlations for network variables with no
   colnames(dat_space)[1:2] <- c("var one", "var two")
 
   res <- cor_calc(data = dat, ordered = TRUE, missing_handling = "stacked-mi",
-                  nimp = 2, seed = 1)
+                  nimp = 2, seed = 1901)
   res_space <- cor_calc(data = dat_space, ordered = TRUE, missing_handling = "stacked-mi",
-                        nimp = 2, seed = 1)
+                        nimp = 2, seed = 1901)
 
   # Same seed, so renaming the variables must not change the estimates
   expect_equal(rownames(res_space$mat)[1:2], c("var one", "var two"))

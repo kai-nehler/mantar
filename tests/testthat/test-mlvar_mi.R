@@ -109,7 +109,7 @@ test_that("mlvar_impute() works in long format with passive lags", {
   internal <- mice::complete(imp$mids, 1)
   expected_lag <- stats::ave(internal$.mlvar_v1, internal$.mlvar_id,
                              FUN = function(z) c(mean(z), z[-length(z)]))
-  expect_equal(internal$.mlvar_lag1, expected_lag)
+  expect_equal(internal$.mlvar_v1_lag1, expected_lag)
 })
 
 test_that("mlvar_impute() ignores imp_method in long format with a warning", {
@@ -368,8 +368,8 @@ test_that("mlvar_2l_setup() builds the FCS-2L imputation model", {
   expect_true(all(setup$where[, setup$lag_vars]))
 
   # Person as cluster (-2), other variable, both lags and auxiliary as fixed effects
-  expect_equal(unname(pred[".mlvar_v1", c(".mlvar_id", ".mlvar_v2", ".mlvar_lag1",
-                                          ".mlvar_lag2", ".mlvar_aux1")]),
+  expect_equal(unname(pred[".mlvar_v1", c(".mlvar_id", ".mlvar_v2", ".mlvar_v1_lag1",
+                                          ".mlvar_v2_lag1", ".mlvar_aux1")]),
                c(-2, 1, 1, 1, 1))
   expect_equal(unname(pred[".mlvar_v1", ".mlvar_v1"]), 0)
 })

@@ -195,7 +195,7 @@ mlvar_impute <- function(
       data = setup$data,
       method = setup$method,
       predictorMatrix = setup$predictor_matrix,
-      where = setup$where
+      where = setup$where_mat
     )
   }
 
@@ -540,7 +540,7 @@ mlvar_complete_grid <- function(data, idvar, beepvar, network_vars,
 #' Set up FCS-2L imputation with passively updated lag-1 variables
 #'
 #' Adds one lag-1 column per network variable and returns the data,
-#' imputation methods, predictor matrix and `where` matrix for `mice()`.
+#' imputation methods, predictor matrix and `where_mat` matrix for `mice()`.
 #' Each network variable is imputed with `2l.pan` from the other network
 #' variables at the same occasion, the lags of all network variables and
 #' the auxiliary variables, with a random intercept per person. The lags
@@ -550,7 +550,7 @@ mlvar_complete_grid <- function(data, idvar, beepvar, network_vars,
 mlvar_2l_setup <- function(shape, random_lag_slopes = FALSE) {
   data <- shape$grid
   network_vars <- shape$network_cols
-  lag_vars <- paste0(".mlvar_lag", seq_along(network_vars))
+  lag_vars <- paste0(".mlvar_v", seq_along(network_vars), "_lag1")
 
   # Initial lags from the observed values (recomputed during imputation)
   for (j in seq_along(network_vars)) {
@@ -580,16 +580,16 @@ mlvar_2l_setup <- function(shape, random_lag_slopes = FALSE) {
   }
 
   # Missing network values are imputed; lags are recomputed in every row
-  where <- matrix(FALSE, nrow(data), ncol(data),
+  where_mat <- matrix(FALSE, nrow(data), ncol(data),
                   dimnames = list(NULL, names(data)))
-  where[, network_vars] <- is.na(data[, network_vars])
-  where[, lag_vars] <- TRUE
+  where_mat[, network_vars] <- is.na(data[, network_vars])
+  where_mat[, lag_vars] <- TRUE
 
   list(
     data = data,
     method = method,
     predictor_matrix = pred,
-    where = where,
+    where_mat = where_mat,
     lag_vars = lag_vars
   )
 }
