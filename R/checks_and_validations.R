@@ -198,12 +198,12 @@ checker <- function(called_from = NULL, ...) {
   }
 
   # mlVAR Simulation dimensions
-  if ("ntime" %in% names(args)) {
-    if (!is.numeric(args$ntime) ||
-        !(length(args$ntime) %in% c(1L, args$nperson)) ||
-        any(!is.finite(args$ntime)) || any(args$ntime < 1) ||
-        any(args$ntime != floor(args$ntime))) {
-      stop("ntime must be a positive integer or one positive integer per person.")
+  if ("nbeep" %in% names(args)) {
+    if (!is.numeric(args$nbeep) ||
+        !(length(args$nbeep) %in% c(1L, args$nperson)) ||
+        any(!is.finite(args$nbeep)) || any(args$nbeep < 1) ||
+        any(args$nbeep != floor(args$nbeep))) {
+      stop("nbeep must be a positive integer or one positive integer per person.")
     }
   }
 

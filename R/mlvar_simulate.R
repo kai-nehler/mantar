@@ -8,7 +8,7 @@
 #' specified or generated temporal, contemporaneous, and between-person
 #' network structures.
 #'
-#' @param ntime Number of retained observations per person. A scalar is repeated.
+#' @param nbeep Number of retained observations per person. A scalar is repeated.
 #' @param nperson Number of persons.
 #' @param nnode Number of nodes.
 #' @param lag Number of lags. This reduced version supports `lag = 1`.
@@ -102,14 +102,14 @@
 #' `generation_info$shrinkage` for how often draws were rejected.
 #'
 #' Each time series starts at the person's node means. The first 100
-#' observations are discarded as burn-in, leaving `ntime` observations
+#' observations are discarded as burn-in, leaving `nbeep` observations
 #' per person. With `only_nets = TRUE`, the function returns the generating
 #' parameters and networks before simulating observations.
 #'
 #' @export
 mlvar_simulate <- function(
   # Study design
-  ntime = 50, nperson = 10, nnode = 3, lag = 1,
+  nbeep = 50, nperson = 10, nnode = 3, lag = 1,
   # Temporal population network and its random effects
   temporal_sparsity = 0.5,
   temporal_prop_positive = 0.8,
@@ -147,7 +147,7 @@ mlvar_simulate <- function(
   # Simulation dimensions and output
   checker(
     nperson = nperson,
-    ntime = ntime,
+    nbeep = nbeep,
     nnode = nnode,
     only_nets = only_nets
   )
@@ -199,7 +199,7 @@ mlvar_simulate <- function(
 
 
   # Expand a shared observation count; parameter defaults are set in the signature.
-  if (length(ntime) == 1L) ntime <- rep(ntime, nperson)
+  if (length(nbeep) == 1L) nbeep <- rep(nbeep, nperson)
 
 
 
@@ -360,7 +360,7 @@ mlvar_simulate <- function(
           beta = matrix(temporal_subjects$person_betas[, , p], nnode, nnode),
           means = temporal_subjects$person_means[p, ],
           theta = matrix(contemporaneous_subjects$theta[, , p], nnode, nnode),
-          ntime = ntime[p],
+          nbeep = nbeep[p],
           init = temporal_subjects$person_means[p, ],
           burnin = 100L
         )
@@ -369,8 +369,8 @@ mlvar_simulate <- function(
 
         # Convert the simulated observations into a data frame.
         res <- as.data.frame(res)
-        # Add a tracker for the timepoints
-        res$time <- seq_len(nrow(res))
+        # Add a tracker for the beeps
+        res$beep <- seq_len(nrow(res))
         # Add the ID of the current person.
         res$ID <- p
         # Return the simulated data for person p. lapply() collects these data frames in data_list.
@@ -1248,13 +1248,13 @@ make_parameter_output <- function(mean, SD = NULL, subject = NULL) {
 
 #' Simulate one person's VAR(1) time series
 #'
-#' Starts at `init` and returns `ntime` observations after discarding
+#' Starts at `init` and returns `nbeep` observations after discarding
 #' the first `burnin` rows. Columns correspond to nodes.
 #' @noRd
-simulate_var1 <- function(beta, means, theta, ntime,
+simulate_var1 <- function(beta, means, theta, nbeep,
                           init = means, burnin = 100L) {
   nnode <- nrow(beta)
-  n_total <- ntime + burnin
+  n_total <- nbeep + burnin
 
   series <- matrix(NA_real_, nrow = n_total, ncol = nnode)
   series[1L, ] <- init
@@ -1271,5 +1271,5 @@ simulate_var1 <- function(beta, means, theta, ntime,
     }
   }
 
-  series[burnin + seq_len(ntime), , drop = FALSE]
+  series[burnin + seq_len(nbeep), , drop = FALSE]
 }

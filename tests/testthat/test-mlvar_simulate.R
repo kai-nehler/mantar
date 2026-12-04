@@ -25,23 +25,23 @@ setup_args <- function(nnode = 3, contemporaneous = "fixed", ...) {
 test_that("mlvar_simulate() returns data in long format with the expected structure", {
   set.seed(1901)
   sim <- mlvar_simulate(
-    ntime = 20, nperson = 5, nnode = 3,
+    nbeep = 20, nperson = 5, nnode = 3,
     temporal_beta_re_sd_range = c(0.05, 0.1)
   )
 
   expect_s3_class(sim, "mlGVARsim")
   expect_equal(nrow(sim$data), 5 * 20)
-  expect_named(sim$data, c("V1", "V2", "V3", "time", "ID"))
+  expect_named(sim$data, c("V1", "V2", "V3", "beep", "ID"))
   expect_equal(sim$vars, c("V1", "V2", "V3"))
   expect_equal(sim$idvar, "ID")
   expect_true(all(is.finite(as.matrix(sim$data[, sim$vars]))))
   expect_equal(as.vector(table(sim$data$ID)), rep(20, 5))
 })
 
-test_that("mlvar_simulate() allows one ntime value per person", {
+test_that("mlvar_simulate() allows one nbeep value per person", {
   set.seed(1901)
   sim <- mlvar_simulate(
-    ntime = c(10, 12, 14), nperson = 3, nnode = 2,
+    nbeep = c(10, 12, 14), nperson = 3, nnode = 2,
     temporal_beta_re_sd_range = c(0.05, 0.1)
   )
 
@@ -128,7 +128,7 @@ test_that("mlvar_simulate() reports generation information", {
 test_that("mlvar_simulate() uses population parameters for a single person", {
   set.seed(1901)
   expect_warning(
-    sim <- mlvar_simulate(ntime = 10, nperson = 1, nnode = 2),
+    sim <- mlvar_simulate(nbeep = 10, nperson = 1, nnode = 2),
     "nperson = 1: person-specific parameters equal population parameters",
     fixed = TRUE
   )
@@ -420,11 +420,11 @@ test_that("make_parameter_output() computes the between-person SD from the subje
 
 #### Tests for simulate_var1() ----
 
-test_that("simulate_var1() returns ntime rows and starts from the person means", {
+test_that("simulate_var1() returns nbeep rows and starts from the person means", {
   set.seed(1901)
   res <- simulate_var1(
     beta = matrix(0, 2, 2), means = c(5, -5), theta = diag(1e-12, 2),
-    ntime = 10, burnin = 0
+    nbeep = 10, burnin = 0
   )
 
   expect_equal(dim(res), c(10, 2))

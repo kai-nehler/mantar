@@ -24,7 +24,7 @@ test_that("mlvar_mi() runs the complete workflow", {
   testthat::skip_if_not_installed("lme4")
 
   set.seed(1901)
-  sim <- mlvar_simulate(ntime = 30, nperson = 20, nnode = 2,
+  sim <- mlvar_simulate(nbeep = 30, nperson = 20, nnode = 2,
                         contemporaneous = "orthogonal_re",
                         temporal_beta_re_sd_range = c(0.03, 0.04))
   dat <- sim$data
@@ -32,7 +32,7 @@ test_that("mlvar_mi() runs the complete workflow", {
 
   for (format in c("wide", "long")) {
     res <- suppressWarnings(mlvar_mi(
-      dat, idvar = "ID", beepvar = "time", network_vars = sim$vars,
+      dat, idvar = "ID", beepvar = "beep", network_vars = sim$vars,
       nimp = 2, maxit = 2, imp_format = format, output_scale = "raw",
       seed = 1901, mlvar_args = list(verbose = FALSE)
     ))
