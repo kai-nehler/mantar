@@ -349,8 +349,11 @@ mlvar_to_wide <- function(data, idvar, beepvar, network_vars,
 
   beeps <- data[[beepvar]]
 
-  # Default grid: every beep that occurs for at least one person
-  if (is.null(planned_beeps)) planned_beeps <- beeps
+  # Default grid: all beeps from the first to the last observed beep, so that
+  # beeps without any observed row are also imputed
+  if (is.null(planned_beeps)) {
+    planned_beeps <- seq(min(beeps), max(beeps))
+  }
   planned_beeps <- sort(unique(planned_beeps))
 
   ids <- sort(unique(data[[idvar]]))
@@ -360,9 +363,10 @@ mlvar_to_wide <- function(data, idvar, beepvar, network_vars,
   n_beep <- length(planned_beeps)
 
   # Layout: which wide column holds which variable at which occasion.
-  # Internal column names avoid clashes with user variable names.
+  # They must be syntactic, because mice builds formulas from column names.
   layout <- data.frame(
-    column = paste0(".mtw_", seq_len(length(network_vars) * n_beep)),
+    column = paste0(".mlvar_v", rep(seq_along(network_vars), each = n_beep),
+                    "_beep", rep(planned_beeps, times = length(network_vars))),
     var = rep(network_vars, each = n_beep),
     beep = rep(planned_beeps, times = length(network_vars)),
     position = rep(seq_len(n_beep), times = length(network_vars)),
@@ -378,11 +382,10 @@ mlvar_to_wide <- function(data, idvar, beepvar, network_vars,
   }
   wide <- as.data.frame(wide)
 
-  # Time-invariant auxiliary variables: first observed value per person
   # Time-invariant auxiliary variables: first observed value per person.
   # Internal names, because mice fails for non-syntactic column names.
   auxiliary_cols <- if (length(auxiliary_vars) > 0L) {
-    paste0(".mtw_aux", seq_along(auxiliary_vars))
+    paste0(".mlvar_aux", seq_along(auxiliary_vars))
   } else {
     NULL
   }
@@ -478,8 +481,11 @@ mlvar_complete_grid <- function(data, idvar, beepvar, network_vars,
                                 auxiliary_vars = NULL, planned_beeps = NULL) {
   beeps <- data[[beepvar]]
 
-  # Default grid: every beep that occurs for at least one person
-  if (is.null(planned_beeps)) planned_beeps <- beeps
+  # Default grid: all beeps from the first to the last observed beep, so that
+  # beeps without any observed row are also imputed
+  if (is.null(planned_beeps)) {
+    planned_beeps <- seq(min(beeps), max(beeps))
+  }
   planned_beeps <- sort(unique(planned_beeps))
 
   ids <- sort(unique(data[[idvar]]))

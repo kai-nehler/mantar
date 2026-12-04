@@ -333,8 +333,8 @@ compute_partials <- function(betas, rule){
 
   if (rule == "or"){
     # replace missing entry with estimated entry on the opposing side of the diagonal
-    betas[upper.tri(betas)][is.na(betas[upper.tri(betas)])]  <- betas[lower.tri(betas)][is.na(betas[upper.tri(betas)])]
-    betas[lower.tri(betas)][is.na(betas[lower.tri(betas)])]  <- betas[upper.tri(betas)][is.na(betas[lower.tri(betas)])]
+    one_sided <- is.na(betas) & !is.na(t(betas))
+    betas[one_sided] <- t(betas)[one_sided]
   }
 
   # values for the partial correlations

@@ -7,6 +7,7 @@
 * The validation of `ns` was skipped in `neighborhood_net()` when both `data` and `mat` were provided.
 * The validation of `n` was skipped in `regression_opt()` when `data` was provided.
 * The returned `cor_method` matrix contained auxiliary variables; it now only covers the network variables.
+* With `pcor_merge_rule = "or"`, `neighborhood_net()` could drop or misassign edges that were selected in only one of the two nodewise regressions when the network contained four or more variables. Such edges are now correctly included.
 
 ## New defaults
 * `imp_method` now defaults to `NULL` in `cor_calc()`, `neighborhood_net()`, `regularization_net()`, and `regression_opt()`, which uses the default methods of `mice` for each variable type. Numeric variables are still imputed with predictive mean matching, so results for numeric data are unchanged.

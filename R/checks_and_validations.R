@@ -329,8 +329,8 @@ checker <- function(called_from = NULL, ...) {
            call. = FALSE)
     }
     beeps <- data[[args$beepvar]]
-    if (!is.numeric(beeps) || any(beeps != round(beeps))) {
-      stop("'beepvar' must contain whole numbers.", call. = FALSE)
+    if (!is.numeric(beeps) || any(beeps != round(beeps)) || any(beeps < 0)) {
+      stop("'beepvar' must contain non-negative whole numbers.", call. = FALSE)
     }
     if (anyDuplicated(data[, id_beep])) {
       stop("Each combination of 'idvar' and 'beepvar' must occur only once.",
@@ -340,9 +340,10 @@ checker <- function(called_from = NULL, ...) {
     # Optional: planned measurement occasions
     if ("planned_beeps" %in% names(args) && !is.null(args$planned_beeps)) {
       if (!is.numeric(args$planned_beeps) || anyNA(args$planned_beeps) ||
-          any(args$planned_beeps != round(args$planned_beeps))) {
-        stop("'planned_beeps' must be a vector of whole numbers without ",
-             "missing values.", call. = FALSE)
+          any(args$planned_beeps != round(args$planned_beeps)) ||
+          any(args$planned_beeps < 0)) {
+        stop("'planned_beeps' must be a vector of non-negative whole numbers ",
+             "without missing values.", call. = FALSE)
       }
       if (!all(beeps %in% args$planned_beeps)) {
         stop("'data' contains beeps that are not part of 'planned_beeps'.",
