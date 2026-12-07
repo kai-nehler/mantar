@@ -111,7 +111,7 @@ checker <- function(called_from = NULL, ...) {
   }
 
   # Check scalar counts
-  count_args <- c("nimp", "nperson", "nnode", "max_shrink_attempts", "window")
+  count_args <- c("nimp", "maxit", "nperson", "nnode", "max_shrink_attempts", "window")
   for (name in intersect(count_args, names(args))) {
     x <- args[[name]]
     if (!is.numeric(x) || length(x) != 1L || !is.finite(x) ||
@@ -122,6 +122,13 @@ checker <- function(called_from = NULL, ...) {
 
   if ("conf_level" %in% names(args)) {
     validate_proportion(args$conf_level, "conf_level", inclusive = FALSE)
+  }
+
+  if ("dfcom" %in% names(args)) {
+    x <- args$dfcom
+    if (!is.numeric(x) || length(x) != 1L || is.na(x) || x <= 0) {
+      stop("'dfcom' must be a single positive number or Inf.")
+    }
   }
 
   # This section deals with selected network and auxiliary variables
@@ -219,7 +226,8 @@ checker <- function(called_from = NULL, ...) {
 
   # Check that each supplied flag is a single TRUE or FALSE
   for (name in intersect(c("only_nets", "shrink_temporal_fixed",
-                           "random_lag_slopes"), names(args))) {
+                           "random_lag_slopes", "keep_imputations",
+                           "keep_fits"), names(args))) {
     x <- args[[name]]
     if (!is.logical(x) || length(x) != 1L || is.na(x)) {
       stop(name, " must be TRUE or FALSE.")

@@ -1,9 +1,151 @@
+#' @title Multiple imputation for multilevel VAR models
+#'
+#' @description
+#' Estimates a multilevel graphical VAR(1) model with `mlVAR::mlVAR()` from
+#' intensive longitudinal data with missing values. The missing values are
+#' multiply imputed with `mice`, the model is estimated in each imputed data
+#' set, and the results are pooled across imputations.
+#'
+#' @param data Data frame in long format with one row per person and
+#'   measurement occasion.
+#' @param idvar Name of the column in `data` that identifies the persons.
+#' @param beepvar Name of the column in `data` that contains the measurement
+#'   occasions as non-negative whole numbers. Each combination of `idvar` and
+#'   `beepvar` must occur only once. Consecutive values are treated as
+#'   consecutive occasions for the lag-1 effects.
+#' @param network_vars Character vector with the names of the network
+#'   variables. They must be numeric or ordered factors and are treated as
+#'   continuous.
+#' @param nimp Number of imputations. Defaults to `20`.
+#' @param maxit Number of iterations of `mice::mice()`. Defaults to `20`.
+#' @param imp_format Character string specifying the imputation approach.
+#'   One of `"long"` (default) or `"wide"`. See Details.
+#' @param imp_method Imputation method of `mice` for the network variables.
+#'   Only used for `imp_format = "wide"`; if `NULL` (default), `"norm"` is
+#'   used. For `imp_format = "long"`, the network variables are always imputed
+#'   with `"2l.pan"`, and a supplied `imp_method` is ignored with a warning.
+#' @param auxiliary_vars Optional character vector with the names of
+#'   time-invariant auxiliary variables (e.g., age). They are used as
+#'   predictors in the imputation model but are not part of the network. They
+#'   must be observed for every person and constant within persons.
+#'   Defaults to `NULL`.
+#' @param planned_beeps Optional vector with all planned measurement occasions
+#'   (values of `beepvar`). Planned occasions without a row in `data` are added
+#'   and imputed. If `NULL` (default), all whole numbers from the smallest to
+#'   the largest observed value of `beepvar` are used.
+#' @param window Only used for `imp_format = "wide"`. Number of preceding and
+#'   following occasions whose values are used as predictors in the
+#'   imputation model. Defaults to `1`.
+#' @param random_lag_slopes Only used for `imp_format = "long"`. Logical;
+#'   whether the lag-1 predictors receive random slopes in the imputation
+#'   model in addition to the random intercept. Defaults to `FALSE`.
+#' @param seed Optional seed passed to `mice::mice()`. Defaults to `NULL`.
+#' @param estimator Estimator of `mlVAR::mlVAR()`. Currently, only `"lmer"`
+#'   is supported.
+#' @param AR Logical; passed to `mlVAR::mlVAR()`. Currently, only
+#'   `AR = FALSE` is supported.
+#' @param temporal,contemporaneous Character strings specifying the random
+#'   effects of the temporal and contemporaneous networks, passed to
+#'   `mlVAR::mlVAR()`. One of `"default"` (default), `"correlated"`,
+#'   `"orthogonal"`, `"fixed"`, or `"unique"`. See the documentation of
+#'   `mlVAR::mlVAR()`.
+#' @param scale Logical; whether `mlVAR::mlVAR()` standardizes the variables
+#'   before estimation. Defaults to `FALSE`.
+#' @param output_scale Character string specifying the scale of the pooled
+#'   results:
+#'   \describe{
+#'   \item{`"standardized"`}{(default) Results refer to variables
+#'   standardized with the SDs pooled across imputations (square root of the
+#'   average variance), so that all imputations share one scale.}
+#'   \item{`"raw"`}{Results refer to the original scale of the variables.}
+#'   \item{`"fitted"`}{Results are pooled on the scale used in the estimation,
+#'   i.e., standardized separately within each imputed data set if
+#'   `scale = TRUE` and on the original scale otherwise.}
+#'   }
+#' @param conf_level Confidence level of the pooled confidence intervals.
+#'   Defaults to `0.95`.
+#' @param dfcom Degrees of freedom of the complete-data analysis, used for
+#'   the degrees of freedom of the pooled estimates. A single positive number or
+#'   `Inf`. Defaults to `Inf`.
+#' @param keep_imputations Logical; whether the output of `mlvar_impute()` is
+#'   returned. Defaults to `FALSE`.
+#' @param keep_fits Logical; whether the output of `mlvar_fits()` is returned.
+#'   Defaults to `FALSE`.
+#' @param mice_args Named list with further arguments for `mice::mice()`.
+#'   Arguments that are already set internally (e.g., `m`, `maxit`, `method`,
+#'   or `predictorMatrix`) are ignored with a warning.
+#' @param mlvar_args Named list with further arguments for `mlVAR::mlVAR()`.
+#'   Arguments that are already set internally (e.g., `vars`, `idvar`, or
+#'   `temporal`) are ignored with a warning.
+#'
+#' @returns An object of class `mlvar_mi`, which is a list with the elements:
+#' \describe{
+#'   \item{`call`}{The function call.}
+#'   \item{`results`}{Pooled results in the structure of the `results`
+#'   element of `mlVAR::mlVAR()`: `mu` (intercepts), `Beta` (temporal
+#'   effects), `Gamma_Omega_mu` and `Omega_mu` (between-person network),
+#'   `Theta` (contemporaneous network), and, if the contemporaneous network
+#'   is estimated with random effects, `Gamma_Theta`. Pooled fixed effects
+#'   contain the estimate (`mean`), `SE`, `lower`, `upper`, and `P`, and the
+#'   additional element `imp_infos_table` with the pooling details of each
+#'   parameter.}
+#'   \item{`output_scale`}{Scale of the results.}
+#'   \item{`scaled_fits`}{Logical; whether the variables were standardized in
+#'   `mlVAR::mlVAR()`.}
+#'   \item{`imputations`}{Output of `mlvar_impute()`; only if
+#'   `keep_imputations = TRUE`.}
+#'   \item{`fits`}{Output of `mlvar_fits()`; only if `keep_fits = TRUE`.}
+#' }
+#'
+#' @details
+#' The function combines three steps, which are also available as separate
+#' functions:
+#'
+#' \strong{1. Imputation} (`mlvar_impute()`): The missing values of the
+#' network variables, including all planned occasions without a row in
+#' `data`, are imputed with `mice` \insertCite{vanbuuren.2018}{mantar}.
+#' Two approaches are available:
+#' \itemize{
+#'   \item `imp_format = "long"`: Two-level imputation in long format. Each
+#'   network variable is imputed with `"2l.pan"` from the other network
+#'   variables at the same occasion, the lag-1 values of all network
+#'   variables, and the auxiliary variables, with a random intercept per
+#'   person. The lag-1 values are updated after each iteration; at the
+#'   first occasion of a person, the person mean is used. Requires the
+#'   package `pan`.
+#'   \item `imp_format = "wide"`: Imputation in wide format with one row per
+#'   person and one column per variable and occasion. Each network variable
+#'   at an occasion is imputed from all network variables within `window`
+#'   occasions before and after it (moving time window) and the auxiliary
+#'   variables.
+#' }
+#'
+#' \strong{2. Estimation} (`mlvar_fits()`): A multilevel VAR(1) model is
+#' estimated in each imputed data set with `mlVAR::mlVAR()`
+#' \insertCite{epskamp.2018}{mantar}.
+#'
+#' \strong{3. Pooling} (`mlvar_pool()`): Fixed effects are pooled with
+#' Rubin's rules \insertCite{rubin.1987}{mantar}, using the degrees of
+#' freedom of \insertCite{barnard.1999;textual}{mantar}. Random-effect SDs
+#' are pooled by averaging the variances across imputations, and
+#' person-specific values are averaged. The between-person and
+#' contemporaneous networks are then derived from the pooled parameters.
+#'
+#' The intercepts depend on the uncentered person means and therefore cannot
+#' be rescaled. They are only pooled if no rescaling is needed
+#' (`output_scale = "fitted"`, or `output_scale = "raw"` with
+#' `scale = FALSE`); otherwise, they are returned as `NA`.
+#'
+#' @references
+#' \insertAllCited{}
+#'
+#' @export
 mlvar_mi <- function(
     data,
     idvar,
     beepvar,
     network_vars,
-    nimp,
+    nimp = 20,
     maxit = 20,
     imp_format = c("long", "wide"),
     imp_method = NULL,
@@ -46,10 +188,22 @@ mlvar_mi <- function(
     stop("Package 'lme4' is required to use this function.", call. = FALSE)
   }
 
+  # Validate all options that are only used after the imputation here, so
+  # that invalid input fails before the time-consuming imputation.
   imp_format <- match.arg(tolower(imp_format), choices = c("long", "wide"))
   output_scale <- match.arg(tolower(output_scale), choices = c("standardized", "raw", "fitted"))
-  checker(conf_level = conf_level)
+  temporal <- match.arg(tolower(temporal),
+                        choices = c("default", "correlated", "orthogonal", "fixed", "unique"))
+  contemporaneous <- match.arg(tolower(contemporaneous),
+                               choices = c("default", "correlated", "orthogonal", "fixed", "unique"))
 
+  checker(conf_level = conf_level,
+          dfcom = dfcom,
+          keep_imputations = keep_imputations,
+          keep_fits = keep_fits)
+
+  # Step 1: impute, step 2: fit mlVAR to each imputed data set,
+  # step 3: pool the results.
   imputations <- mlvar_impute(
     data = data,
     idvar = idvar,
@@ -106,13 +260,42 @@ mlvar_mi <- function(
   out
 }
 
-
+#' @title Multiple imputation of intensive longitudinal data
+#'
+#' @description
+#' Multiply imputes missing values in intensive longitudinal data for a
+#' subsequent multilevel VAR(1) analysis. This is the first step of
+#' [mlvar_mi()]; see its Details for the imputation approaches.
+#'
+#' @inheritParams mlvar_mi
+#'
+#' @returns A list with the elements:
+#' \describe{
+#'   \item{`datasets`}{List of `nimp` imputed data frames in long format with
+#'   one row per person and planned occasion, containing `idvar`, `beepvar`,
+#'   the network variables, and the auxiliary variables.}
+#'   \item{`mids`}{The `mids` object returned by `mice::mice()`.}
+#'   \item{`nimp`}{Number of imputations.}
+#'   \item{`imp_format`}{Imputation approach.}
+#'   \item{`imp_method`, `predictor_matrix`}{Imputation methods and predictor
+#'   matrix used by `mice::mice()` (with internal column names).}
+#'   \item{`planned_beeps`}{Planned measurement occasions.}
+#'   \item{`window`}{Size of the time window; `NULL` for
+#'   `imp_format = "long"`.}
+#'   \item{`random_lag_slopes`}{Whether random lag slopes were used; `NULL`
+#'   for `imp_format = "wide"`.}
+#'   \item{`seed`}{The seed.}
+#'   \item{`call`}{The function call.}
+#' }
+#'
+#' @export
 mlvar_impute <- function(
     data,
     idvar,
     beepvar,
     network_vars,
-    nimp,
+    nimp = 20,
+    maxit = 20,
     imp_format = c("long", "wide"),
     imp_method = NULL,
     auxiliary_vars = NULL,
@@ -120,7 +303,6 @@ mlvar_impute <- function(
     window = 1L,
     random_lag_slopes = FALSE,
     seed = NULL,
-    maxit = 20,
     mice_args = list()) {
 
   imp_format <- match.arg(tolower(imp_format), choices = c("long", "wide"))
@@ -133,7 +315,8 @@ mlvar_impute <- function(
     stop("`data` must be a data frame.", call. = FALSE)
   }
 
-  checker(nimp = nimp)
+  checker(nimp = nimp,
+          maxit = maxit)
 
   # mlVAR-specific checks: column names only, person and beep identifiers
   checker(
@@ -156,7 +339,8 @@ mlvar_impute <- function(
   if (imp_format == "wide") {
     checker(window = window)
 
-    # FCS-1L-wide-MTW: one row per person, moving time window predictors
+    # Single-level FCS in wide format: one row per person and one column per
+    # variable and occasion; predictors are restricted to a moving time window.
     shape <- mlvar_to_wide(
       data = data,
       idvar = idvar,
@@ -171,7 +355,8 @@ mlvar_impute <- function(
       predictorMatrix = mlvar_mtw_predictors(shape, window = window)
     )
   } else {
-    # FCS-2L: long format, random intercept per person, passive lag-1
+    # Two-level FCS in long format: random intercept per person and passively
+    # updated lag-1 predictors.
     if (!requireNamespace("pan", quietly = TRUE)) {
       stop("Package 'pan' is required for imp_format = 'long'.",
            call. = FALSE)
@@ -239,15 +424,32 @@ mlvar_impute <- function(
   )
 }
 
-
+#' @title Fit multilevel VAR models to imputed data sets
+#'
+#' @description
+#' Estimates a multilevel VAR model with `mlVAR::mlVAR()` in each imputed
+#' data set. This is the second step of [mlvar_mi()]. Within-person
+#' standardization (`scaleWithin`) is not supported.
+#'
+#' @inheritParams mlvar_mi
+#' @param imputations Output of `mlvar_impute()`.
+#' @param lags Lag order passed to `mlVAR::mlVAR()`. Defaults to `1`. Note
+#'   that the imputation models of `mlvar_impute()` only account for lag-1
+#'   dependencies.
+#'
+#' @returns A list with the elements `fits` (list of `mlVAR` objects, named
+#' `imp1`, `imp2`, ...), `nimp` (number of fits), and `call` (the function
+#' call).
+#'
+#' @export
 mlvar_fits <- function(
     imputations,
-    network_vars,
     idvar,
-    beepvar = NULL,
+    beepvar,
+    network_vars,
     lags = 1,
-    AR = FALSE,
     estimator = "lmer",
+    AR = FALSE,
     temporal = c(
       "default", "correlated", "orthogonal", "fixed", "unique"
     ),
@@ -269,13 +471,18 @@ mlvar_fits <- function(
     stop("mlvar_fits() supports only AR = FALSE.", call. = FALSE)
   }
 
-  temporal <- match.arg(temporal)
-  contemporaneous <- match.arg(contemporaneous)
+  temporal <- match.arg(tolower(temporal),
+                        choices = c("default", "correlated", "orthogonal", "fixed", "unique"))
+  contemporaneous <- match.arg(tolower(contemporaneous),
+                               choices = c("default", "correlated", "orthogonal", "fixed", "unique"))
 
+  # scaleWithin = FALSE: pooling requires one common scale per variable
+  # across imputations, which within-person standardization would violate.
   fixed <- list(
     data = NULL,
     vars = network_vars,
     idvar = idvar,
+    beepvar = beepvar,
     lags = lags,
     estimator = estimator,
     AR = AR,
@@ -284,10 +491,6 @@ mlvar_fits <- function(
     scale = scale,
     scaleWithin = FALSE
   )
-  # mlVAR checks missing(beepvar); NULL must therefore not be passed on
-  if (!is.null(beepvar)) {
-    fixed$beepvar <- beepvar
-  }
 
   args <- merge_args(
     fixed = fixed,
@@ -311,9 +514,20 @@ mlvar_fits <- function(
   result
 }
 
-
-
-
+#' @title Merge fixed and user-supplied arguments
+#'
+#' @description
+#' Combines internally set arguments with additional arguments supplied by
+#' the user. Additional arguments that are already set internally are
+#' dropped with a warning.
+#'
+#' @param fixed Named list with the internally set arguments.
+#' @param extra Named list with additional arguments.
+#' @param arg_name Name of the argument that contained `extra`, used in
+#'   messages.
+#'
+#' @returns A named list with all arguments.
+#' @noRd
 merge_args <- function(fixed, extra, arg_name) {
   if (length(extra) > 0L &&
       (is.null(names(extra)) || anyNA(names(extra)) || any(names(extra) == ""))) {
@@ -335,14 +549,19 @@ merge_args <- function(fixed, extra, arg_name) {
   c(fixed, extra)
 }
 
-
-
-
-#' Reshape long-format ESM data to wide format for MTW imputation
+#' @title Reshape long-format data to wide format for MTW imputation
 #'
+#' @description
 #' Creates one row per person and one column per network variable and
 #' planned measurement occasion. Occasions in `planned_beeps` that have no
 #' row in `data` become missing values and are imputed.
+#'
+#' @inheritParams mlvar_mi
+#'
+#' @returns A list with the wide data (`wide`), the column `layout`, the
+#' person identifiers (`ids`), the planned occasions, and the original and
+#' internal variable names, used by `mlvar_mtw_predictors()` and
+#' `mlvar_to_long()`.
 #' @noRd
 mlvar_to_wide <- function(data, idvar, beepvar, network_vars,
                           auxiliary_vars = NULL, planned_beeps = NULL) {
@@ -409,12 +628,18 @@ mlvar_to_wide <- function(data, idvar, beepvar, network_vars,
   )
 }
 
-
-#' Predictor matrix for FCS with a moving time window
+#' @title Predictor matrix for FCS with a moving time window
 #'
+#' @description
 #' Each network variable at occasion t is predicted by all network
 #' variables at occasions t - window, ..., t + window (positions within
 #' `planned_beeps`), except itself, and by all auxiliary variables.
+#'
+#' @param shape Output of `mlvar_to_wide()`.
+#' @param window Number of preceding and following occasions used as
+#'   predictors. Defaults to `1`.
+#'
+#' @returns A square predictor matrix for `mice::mice()`.
 #' @noRd
 mlvar_mtw_predictors <- function(shape, window = 1L) {
 
@@ -437,11 +662,16 @@ mlvar_mtw_predictors <- function(shape, window = 1L) {
   pred
 }
 
-
-#' Reshape one imputed wide dataset back to long format
+#' @title Reshape one imputed wide data set back to long format
 #'
+#' @description
 #' Returns one row per person and planned occasion, sorted by person and
 #' occasion, with `idvar`, `beepvar`, the network and auxiliary variables.
+#'
+#' @param wide One completed data set in wide format.
+#' @param shape Output of `mlvar_to_wide()`.
+#'
+#' @returns A data frame in long format.
 #' @noRd
 mlvar_to_long <- function(wide, shape) {
   layout <- shape$layout
@@ -468,14 +698,20 @@ mlvar_to_long <- function(wide, shape) {
   long
 }
 
-
-#' Complete the person-by-occasion grid in long format
+#' @title Complete the person-by-occasion grid in long format
 #'
+#' @description
 #' Returns one row per person and planned occasion, sorted by person and
 #' occasion. Occasions without a row in `data` are added with missing
 #' network variables. Time-invariant auxiliary variables are filled in for
 #' every row of a person. An integer person index `.mlvar_id` is added,
 #' because multilevel imputation methods require an integer cluster variable.
+#'
+#' @inheritParams mlvar_mi
+#'
+#' @returns A list with the completed grid (`grid`), the person identifiers
+#' (`ids`), the planned occasions, and the original and internal variable
+#' names.
 #' @noRd
 mlvar_complete_grid <- function(data, idvar, beepvar, network_vars,
                                 auxiliary_vars = NULL, planned_beeps = NULL) {
@@ -536,9 +772,9 @@ mlvar_complete_grid <- function(data, idvar, beepvar, network_vars,
   )
 }
 
-
-#' Set up FCS-2L imputation with passively updated lag-1 variables
+#' @title Set up FCS-2L imputation with passively updated lag-1 variables
 #'
+#' @description
 #' Adds one lag-1 column per network variable and returns the data,
 #' imputation methods, predictor matrix and `where_mat` matrix for `mice()`.
 #' Each network variable is imputed with `2l.pan` from the other network
@@ -546,6 +782,13 @@ mlvar_complete_grid <- function(data, idvar, beepvar, network_vars,
 #' the auxiliary variables, with a random intercept per person. The lags
 #' are recomputed from the current values after every iteration; at the
 #' first occasion of a person the lag is the current person mean.
+#'
+#' @param shape Output of `mlvar_complete_grid()`.
+#' @param random_lag_slopes Logical; whether the lag-1 predictors receive
+#'   random slopes. Defaults to `FALSE`.
+#'
+#' @returns A list with `data`, `method`, `predictor_matrix`, `where_mat`,
+#' and the names of the lag columns (`lag_vars`).
 #' @noRd
 mlvar_2l_setup <- function(shape, random_lag_slopes = FALSE) {
   data <- shape$grid
@@ -569,6 +812,8 @@ mlvar_2l_setup <- function(shape, random_lag_slopes = FALSE) {
     "FUN = function(z) c(mean(z), z[-length(z)])))"
   )
 
+  # Predictor codes of mice for 2l methods: -2 = cluster variable,
+  # 1 = fixed effect, 2 = fixed and random effect.
   pred <- matrix(0L, ncol(data), ncol(data),
                  dimnames = list(names(data), names(data)))
   pred[network_vars, network_vars] <- 1L
@@ -579,7 +824,8 @@ mlvar_2l_setup <- function(shape, random_lag_slopes = FALSE) {
     pred[network_vars, shape$auxiliary_cols] <- 1L
   }
 
-  # Missing network values are imputed; lags are recomputed in every row
+  # Missing network values are imputed. The lags are recomputed in every row,
+  # including rows with observed values, because they depend on imputed values.
   where_mat <- matrix(FALSE, nrow(data), ncol(data),
                   dimnames = list(NULL, names(data)))
   where_mat[, network_vars] <- is.na(data[, network_vars])
@@ -594,11 +840,17 @@ mlvar_2l_setup <- function(shape, random_lag_slopes = FALSE) {
   )
 }
 
-
-#' Convert one completed FCS-2L dataset back to the user's format
+#' @title Convert one completed FCS-2L data set back to the user's format
 #'
+#' @description
 #' Removes the lag columns and restores the original person identifiers
 #' and variable names.
+#'
+#' @param completed One completed data set from `mice::complete()`.
+#' @param shape Output of `mlvar_complete_grid()`.
+#'
+#' @returns A data frame in long format with `idvar`, `beepvar`, the network
+#' and auxiliary variables.
 #' @noRd
 mlvar_from_2l <- function(completed, shape) {
   long <- data.frame(

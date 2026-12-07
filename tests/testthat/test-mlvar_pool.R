@@ -104,6 +104,12 @@ test_that("errors in mlvar_pool() work", {
     "conf_level must be a single number between 0 and 1.",
     fixed = TRUE
   )
+
+  expect_error(
+    mlvar_pool(list(fits = list(fake_mlvar_fit(d, FALSE))), dfcom = -1),
+    "'dfcom' must be a single positive number or Inf.",
+    fixed = TRUE
+  )
 })
 
 
