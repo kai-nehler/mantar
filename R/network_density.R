@@ -6,11 +6,12 @@
 #' a specified threshold. Network sparsity is one minus network density.
 #'
 #' @param x A square numeric matrix of edge weights.
-#' @param directed Logical. If `FALSE`, each node pair is counted once using
-#'   the upper triangle of `x`. If `TRUE`, both directions are counted.
+#' @param directed Logical. If `FALSE` (default), each node pair is counted
+#'   once using the upper triangle of `x`, so `x` is assumed to be symmetric.
+#'   If `TRUE`, both directions are counted.
 #' @param include_diag Logical. If `TRUE`, diagonal entries are included as
 #'   possible self-loops. This can be used to include autoregressive effects
-#'   in a temporal network.
+#'   in a temporal network. Defaults to `FALSE`.
 #' @param tol A finite, non-negative threshold. Edge weights with an absolute
 #'   value less than or equal to `tol` count as zero. Defaults to `0`.
 #'

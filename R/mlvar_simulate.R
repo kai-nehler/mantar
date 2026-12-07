@@ -868,7 +868,7 @@ generate_contemporaneous_subjects <- function(
     # between different contemporaneous edges (orthogonal_re).
     # At this stage, all deviations have mean 0 and sd 1.
     contemporaneous_re <- matrix(
-      rnorm(
+      stats::rnorm(
         nperson * population$n_contemporaneous_edges
       ),
       nrow = nperson,

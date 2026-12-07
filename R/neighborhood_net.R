@@ -12,10 +12,11 @@
 #' to be included in the network. May include missing values. If `data` is not
 #' provided (`NULL`), a covariance or correlation matrix must be supplied in `mat`.
 #' @param ns Optional numeric sample size specification. Can be a single value
-#' (same sample size is used for all regressions) or a vector (e.g., variable-wise sample
-#' sizes). When `data` is provided and `ns` is `NULL`, sample sizes are derived
-#' automatically from `data`. When `mat` is supplied instead of raw data,
-#' `ns` must be provided and should reflect the sample size underlying `mat`.
+#' (same sample size is used for all regressions) or a vector with one sample
+#' size per network variable. When `data` is provided and `ns` is `NULL`, sample
+#' sizes are derived automatically from `data`. When `mat` is supplied instead of
+#' raw data,`ns` must be provided and should reflect the sample size underlying
+#' `mat`.
 #' @param mat Optional covariance or correlation matrix for the variables to be
 #' included in the network. If `mat` is provided without `data`, `ns` must also
 #' be specified. If both `data` and `mat` are supplied, `mat` is used for
@@ -26,8 +27,8 @@
 #' is provided, its values are used directly and `n_calc` is ignored. Possible
 #' values are:
 #' \describe{
-#'   \item{`"individual"`}{For each variable, uses the number of non-missing
-#'   observations for that variable.}
+#'   \item{`"individual"`}{(default) For each variable, uses the number of
+#'   non-missing observations for that variable.}
 #'   \item{`"average"`}{Computes the average number of non-missing observations
 #'   across all variables and uses this average as the sample size for every
 #'   variable.}
@@ -38,20 +39,23 @@
 #'   for every variable.}
 #' }
 #' @param ic_type Type of information criterion to compute for model selection in
-#' the node-wise regression models. Options are `bic` (default), `aic`, `aicc`.
+#' the node-wise regression models. Options are `"bic"` (default), `"aic"`, and
+#' `"aicc"`.
 #' @param pcor_merge_rule Character string specifying how regression weights
 #' from the node-wise models are merged into partial correlations. Possible
 #' values are:
 #' \describe{
-#'   \item{`"and"`}{Estimates a partial correlation only if the regression
-#'   weights in both directions (e.g., from node 1 to 2 and from node 2 to 1)
-#'   are non-zero in the final models.}
+#'   #'   \item{`"and"`}{(default) Estimates a partial correlation only if the
+#'   regression weights in both directions (e.g., from node 1 to 2 and from node
+#'   2 to 1) are non-zero in the final models.}
 #'   \item{`"or"`}{Uses the available regression weight from one direction as
 #'   the partial correlation if the corresponding regression in the other
 #'   direction is not included in the final model.}
 #' }
 #'
 #' @details
+#' \loadmathjax
+#'
 #' This function estimates a network structure using neighborhood selection guided by information criteria.
 #' Simulations by \insertCite{williams.2019;textual}{mantar} indicated that using the `"and"` rule for merging regression weights tends to yield more accurate partial correlation estimates than the `"or"` rule.
 #'
@@ -178,9 +182,6 @@ neighborhood_net <- function(data = NULL, ns = NULL, mat = NULL,
 
     # Determine effective sample size if not provided; check that ns is valid if provided
     if (is.null(ns)){
-      if (!(n_calc %in% c("individual", "average", "max", "total"))){
-        stop("Invalid n_calc value. Choose from 'individual', 'average', 'max', or 'total'.")
-      }
       ns <- reg_calculate_sample_size(data = data, n_calc = n_calc)
     } else{
       # validate ns input if provided; if it is of length 1 recycle to all variables
@@ -199,9 +200,6 @@ neighborhood_net <- function(data = NULL, ns = NULL, mat = NULL,
     data <- data[, network_vars]
     # If ns is not provided, calculate it based on data
     if (is.null(ns)) {
-      if (!(n_calc %in% c("individual", "average", "max", "total"))){
-        stop("Invalid n_calc value. Choose from 'individual', 'average', 'max', or 'total'.")
-      }
       ns <- reg_calculate_sample_size(data = data, n_calc = n_calc)
     } else{
       # validate ns input if provided; if it is of length 1 recycle to all variables
@@ -252,14 +250,16 @@ neighborhood_net <- function(data = NULL, ns = NULL, mat = NULL,
 
 #' @title Helper Function for Neighborhood Selection
 #'
-#' @description Internal helpfer function to perform neighborhood selection for
+#' @description Internal helper function to perform neighborhood selection for
 #' each variable in the correlation matrix and combine the results into partial
 #' correlations.
 #'
-#' @param mat Correlation matrix
-#' @param ns Sample sizes per variable
+#' @param mat Correlation matrix.
+#' @param ns Vector of sample sizes, one per variable.
 #' @param ic_type Type of information criterion for model selection
-#' @param pcor_merge_rule Rule for merging regression weights into partial correlations
+#' (`"bic"`, `"aic"`, or `"aicc"`).
+#' @param pcor_merge_rule Rule for merging regression weights into partial
+#' correlations (`"and"` or `"or"`).
 #'
 #' @returns
 #' A list with elements:
@@ -272,7 +272,7 @@ neighborhood_net <- function(data = NULL, ns = NULL, mat = NULL,
 #' @noRd
 neighborhood_sel <- function(mat, ns, ic_type, pcor_merge_rule){
 
-  # be sure that mat is of class matrix and inputs match is valid
+  # be sure that mat is of class matrix and that ns matches mat
   class(mat) <- "matrix"
   checker(ns = ns, mat = mat, called_from = "neighborhood")
 
@@ -287,7 +287,7 @@ neighborhood_sel <- function(mat, ns, ic_type, pcor_merge_rule){
     # possible predictors and sample size for dependent variable
     possible_preds <- (1:p)[-dep]
     n <- ns[dep]
-    # perform neighorhood selection for dependent node
+    # perform neighborhood selection for dependent node
     mod <- pred_search(mat = mat, dep_ind = dep, possible_pred_ind = possible_preds,
                   n = n, ic_type = ic_type)
     # store regression coefficients in beta matrix
@@ -308,17 +308,18 @@ neighborhood_sel <- function(mat, ns, ic_type, pcor_merge_rule){
 #'
 #' @description
 #' Converts a matrix of regression coefficients (from neighborhood selection)
-#' into a matrix of partial correlations using a specified symmetry rule
+#' into a matrix of partial correlations using a specified symmetry rule.
 #'
-#' @param betas Square matrix of regression coefficients
-#' @param rule Rule for merging regression weights into partial correlations. Currently
-#' supported:
+#' @param betas Square matrix of regression coefficients (rows: dependent
+#' variables, columns: predictors); `NA` for predictors that were not selected.
+#' @param rule Rule for merging regression weights into partial correlations.
+#' Currently supported:
 #' \describe{
 #'   \item{`"or"`}{Use the available coefficient if at least one directional
 #'   regression provides an estimate. Missing coefficients on one side of the
-#'   diagonal are imputed from the opposite side.}
-#'   \item{`"and"`} (default) Only estimate partial correlations if both directional
-#'   regressions provide non-zero coefficients.
+#'   diagonal are filled in from the opposite side.}
+#'   \item{`"and"`}{Only estimate partial correlations if both directional
+#'   regressions provide non-zero coefficients.}
 #' }
 #'
 #' @returns A list with the following elements:
@@ -328,7 +329,6 @@ neighborhood_sel <- function(mat, ns, ic_type, pcor_merge_rule){
 #'              absence (0).}
 #' }
 #' @noRd
-#'
 compute_partials <- function(betas, rule){
 
   if (rule == "or"){

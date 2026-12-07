@@ -26,21 +26,24 @@
 #' have dimensions equal to the number of variables. When `data` is provided and
 #' `ns` is `NULL`, sample sizes are derived automatically from `data`. When `mat`
 #' is supplied instead of raw data, `ns` must be provided.
-#' @param likelihood Character string specifying how the log-likelihood
-#' is computed. Possible values are:
+#' @param likelihood Character string specifying how the log-likelihood used
+#' in the information criterion is computed. Possible values are:
 #' \describe{
-#'   \item{`"obs_based"`}{Uses the observed-data log-likelihood.}
-#'   \item{`"mat_based"`}{Uses log-likelihood based on the sample correlation matrix.}
+#'   \item{`"obs_based"`}{(default) Uses the observed-data log-likelihood of the
+#'   raw data. Requires `data` and that all network variables are treated as
+#'   continuous (`ordered = FALSE`).}
+#'   \item{`"mat_based"`}{Uses the log-likelihood based on the sample
+#'   correlation matrix and the effective sample size.}
 #' }
-#' @param means Optional vector of variable means of the scaled raw data when no
-#' network variables are treated as ordered. standardized with the means and standard
-#' deviations of the observed values, as done by scale(). This argument is primarily
-#' intended for internal integration purposes (e.g., with \pkg{bootnet}) and should usually
-#' not be specified by users directly. It is only used when
-#' `likelihood = "obs_based"` and both raw data via `data` and a user-supplied
-#' matrix via `mat` are provided, as the means are not estimated from the data in
-#' this setting. Note that in the presence of missing data, the means of the
-#' scaled raw data are not necessarily zero. Ignored otherwise.
+#' @param means Optional vector of means of the network variables in `data`
+#' after standardization with the means and standard deviations of the observed
+#' values (as done by [scale()]). Only used when `likelihood = "obs_based"` and
+#' both raw data via `data` and a user-supplied matrix via `mat` are provided,
+#' as the means are not estimated from the data in this setting; ignored
+#' otherwise. Note that in the presence of missing data, the true means are not
+#' necessarily zero even if the variables are centered. This argument
+#' is primarily intended for internal integration purposes (e.g.,
+#' with \pkg{bootnet}) and should usually not be specified by users directly.
 #' @param network_vars Optional character or numeric vector specifying the variables
 #' in the data set or matrix that are used for network estimation. When `data` is
 #' used, all selected variables must be numeric or ordered factors. Default is
@@ -52,37 +55,52 @@
 #' values in `ns` take precedence. This argument is ignored when `ns` is a
 #' single numeric value. Possible values are:
 #' \describe{
-#'   \item{`"average"`}{Uses the average of the pairwise and variable-specific
-#'   sample sizes across the entries of `ns`. Importantly, although `ns` is required
-#'   as a matrix, off-diagonal elements are only considered once.}
-#'   \item{`"max"`}{Uses the maximum pairwise sample size across variable pairs.}
+#'   \item{`"average"`}{(default) Uses the average of the pairwise sample sizes
+#'   (off-diagonal entries of `ns`, or the pairwise numbers of observed values
+#'   in `data`) and, if `count_diagonal = TRUE`, the variable-specific sample
+#'   sizes (diagonal entries). Each variable pair is counted only once, even
+#'   though `ns` is a symmetric matrix.}
+#'   \item{`"max"`}{Uses the maximum pairwise sample size across variable pairs
+#'   (off-diagonal entries of `ns`, or the pairwise numbers of observed values
+#'   in `data`). Variable-specific sample sizes are not considered.}
 #'   \item{`"total"`}{Uses the total number of observations. Only applicable when
 #'   `ns` is not provided and raw data are supplied via `data`.}
 #' }
 #' @param count_diagonal Logical; should observations contributing to the
 #' diagonal elements be included when computing the sample size? Only relevant
-#' when `n_calc = "average"` and `data` or `ns` are provided.
+#' when `n_calc = "average"` and `data` or `ns` are provided. Defaults to `TRUE`.
 #' @param ic_type Character string specifying the type of information criterion
 #' used for model selection. Possible values are: `"aic"`, `"bic"`, and `"ebic"`.
 #' If no input is provided, defaults to `"ebic"` when `penalty = "glasso"` and
 #' `"bic"` otherwise.
 #' @param extended_gamma Numeric gamma parameter used in the extended information
-#' criterion calculation. Only relevant when `ic_type = "ebic"`.
+#' criterion calculation. Only relevant when `ic_type = "ebic"`. Defaults to
+#' `0.5`.
 #' @param penalty Character string indicating the type of penalty used for
-#' regularization. Available options are described in the Details section.
+#' regularization. Defaults to `"atan"`. Available options are described in the
+#' Details section.
 #' @param vary Character string specifying which penalty parameter(s) are varied
 #' during regularization to determine the optimal network. Possible values are
-#' `"lambda"`, `"gamma"`, or `"both"`.
-#' @param n_lambda Number of lambda values to be evaluated. If not specified,
-#' the default is 100 when `penalty = "glasso"` and 50 if `lambda` is varied for.
-#' If `vary == "gamma"`, `n_lambda` is set to 1.
+#' `"lambda"` (default), `"gamma"`, or `"both"`. For `penalty = "glasso"`, only
+#' `"lambda"` is allowed.
+#' @param n_lambda Number of lambda values to be evaluated when lambda is
+#' varied (`vary = "lambda"` or `"both"`). If `NULL` (default), 100 values are
+#' used for `penalty = "glasso"` and 50 otherwise. If `vary = "gamma"`, a
+#' single lambda value of \eqn{\sqrt{\log(p)/n}} is used instead.
 #' @param lambda_min_ratio Ratio of the smallest to the largest lambda value.
-#' @param n_gamma Number of gamma values to be evaluated. Is set to 1
-#' if `vary == "lambda"`.
+#' The largest lambda value is the largest absolute off-diagonal correlation.
+#' Defaults to `0.01`.
+#' @param n_gamma Number of gamma values to be evaluated when gamma is varied
+#' (`vary = "gamma"` or `"both"`). Defaults to `50`. If `vary = "lambda"`, a
+#' single penalty-specific default value of gamma is used instead. Ignored for
+#' `penalty = "glasso"`.
 #' @param pen_diag Logical; should the diagonal elements be penalized in the
-#' regularization process?
-#' @param lambda Optional user-specified vector of lambda values.
-#' @param gamma Optional user-specified vector of gamma values.
+#' regularization process? Defaults to `FALSE`.
+#' @param lambda Optional user-specified vector of lambda values. If supplied,
+#' these values are used instead of the generated grid.
+#' @param gamma Optional user-specified vector of positive gamma values. If
+#' supplied, these values are used instead of the generated grid or the
+#' penalty-specific default. Ignored for `penalty = "glasso"`.
 #' @param ... Further arguments passed to [cor_calc()] (e.g., `maxit`) and, when
 #' `missing_handling = "stacked-mi"`, on to [mice::mice()] (e.g., `seed`).
 #' Ignored otherwise.
@@ -92,8 +110,8 @@
 #' \describe{
 #'   \item{pcor}{Estimated partial correlation matrix corresponding to the
 #'   selected (optimal) network.}
-#'   \item{n}{Effective sample size used, either supplied
-#'   directly via `n` or derived based on `n_calc`.}
+#'   \item{n}{Effective sample size used, derived from `ns` or `data` based on
+#'   `n_calc` (or `ns` itself if it is a single value).}
 #'   \item{cor_method}{Correlation estimation method used for each
 #'   variable pair.}
 #'   \item{imputed_data}{The imputed data used for estimation, returned as a `mids` object from the \pkg{mice} package when
@@ -241,7 +259,7 @@
 #' # Estimate regularized network from data set with missings
 #' # Using correlation-matrix-based loglikelihood, glasso penalty,
 #' # and stacked multiple imputation to handle missings
-#' # set nimp to 10 for faster computation to in this example (not recommended
+#' # nimp is set to 10 for faster computation in this example (not recommended
 #' # in practice)
 #' result <- regularization_net(mantar_dummy_mis_mix,
 #'                            likelihood = "mat_based",
@@ -373,7 +391,7 @@ regularization_net <- function(data = NULL, ns = NULL, mat = NULL,
           n <- mean(ns[upper.tri(ns, diag = TRUE)])
         }
       } else if (n_calc == "max"){
-        n <- max(ns)
+        n <- max(ns[upper.tri(ns)])
       } else {
         stop("When 'ns' are provided, 'n_calc' must be one of 'average' or 'max'.")
       }
@@ -395,7 +413,7 @@ regularization_net <- function(data = NULL, ns = NULL, mat = NULL,
       n <- mean(ns[upper.tri(ns, diag = TRUE)])
       }
     } else if (n_calc == "max"){
-      n <- max(ns)
+      n <- max(ns[upper.tri(ns)])
     } else {
       stop("When only 'mat' is provided, 'n_calc' must be one of 'average' or 'max'.")
     }
@@ -458,7 +476,7 @@ regularization_net <- function(data = NULL, ns = NULL, mat = NULL,
 #' @title Regularized network analysis helper function
 #'
 #' @param mat Covariance or correlation matrix.
-#' @param data Optional raw data matrix or data frame containing the variables
+#' @param data Optional raw data matrix or data frame containing the variables. Required if `likelihood = "obs_based"`.
 #' @param means Optional vector of variable means.
 #' @param n Effective sample size.
 #' @param likelihood Character string specifying how the log-likelihood is computed.
@@ -496,7 +514,7 @@ regularization_sel <- function(mat, data = NULL, means = NULL, n,
   class(mat) <- "matrix"
   # store variable names
   varnames <- colnames(mat)
-  # check combination of inputes to be valid
+  # check combination of inputs to be valid
   checker(n = n, mat = mat)
   # check that data is provided if obs_based likelihood is used
   if (is.null(data) & likelihood == "obs_based"){
@@ -563,8 +581,9 @@ regularization_sel <- function(mat, data = NULL, means = NULL, n,
 #' in graphical model estimation.
 #'
 #' @param mat Correlation or covariance matrix.
-#' @param penalty penalty type used for regularization. Supported optons are
-#' "atan", "mcp", "scad", "exp", "selo", "log", "glasso", "sica", "lq", and "adapt".
+#' @param penalty Penalty type used for regularization. Supported options are
+#' `"atan"`, `"mcp"`, `"scad"`, `"exp"`, `"selo"`, `"log"`, `"glasso"`,
+#' `"sica"`, `"lq"`, and `"adapt"`.
 #' @param vary Character string specifying which penalty parameter(s) are varied
 #' during regularization to determine the optimal network. Possible values are
 #' `"lambda"`, `"gamma"`, or `"both"`.
@@ -648,17 +667,17 @@ def_pen_mats <- function(mat,
   } else if (vary %in% c("gamma", "both")) {
 
     if (vary == "gamma" & n_lambda > 1) {
-      message("Varying 'gamma' only, n_gamma is set to 1.")
+      message("Varying 'gamma' only, n_lambda is set to 1.")
     }
     # Defaults for multiple gamma values based on penalty type
     if (penalty == "scad") {
-      gamma_vec <- seq(2.001, 5, n_gamma)
+      gamma_vec <- seq(2.001, 5, length.out = n_gamma)
     } else if (penalty == "mcp") {
-      gamma_vec <- seq(1.001, 4, n_gamma)
+      gamma_vec <- seq(1.001, 4, length.out = n_gamma)
     } else if (penalty == "adapt") {
-      gamma_vec <- seq(0.1, 1, n_gamma)
+      gamma_vec <- seq(0.1, 1, length.out = n_gamma)
     } else {
-      gamma_vec <- seq(0.001, 0.1, length.out =  n_gamma)
+      gamma_vec <- seq(0.001, 0.1, length.out = n_gamma)
     }
 
   } else {

@@ -26,22 +26,23 @@ to be included in the regression models. May include missing values. If
 regression, while \code{data} is only used to compute \code{n} (if not provided).}
 
 \item{n}{Numeric value specifying the sample size used in calculating the
-information criteria. If not provided, it is derived from \code{data}. When \code{mat}
-is supplied instead of raw data, \code{n} must be provided.}
+information criteria. If not provided, it is derived from \code{data} according
+to \code{n_calc}. When \code{mat} is supplied instead of raw data, \code{n} must be provided.}
 
 \item{mat}{Optional covariance or correlation matrix for the variables to be
 included in the regression. If \code{mat} is provided without \code{data}, \code{n} must
 also be specified. If both \code{data} and \code{mat} are supplied, \code{mat} is used for
 the regression (see \code{data}).}
 
-\item{dep_ind}{Index of the column in \code{data} to be used as the dependent
-variable in the regression model.}
+\item{dep_ind}{Column index or column name of the variable in \code{data} (or in
+\code{mat}, if \code{data} is not provided) to be used as the dependent variable in the
+regression model.}
 
 \item{n_calc}{Character string specifying how the sample size is calculated
 when \code{n} is not provided. Possible values are:
 \describe{
-\item{\code{"individual"}}{Uses the number of non-missing observations for the
-variable used as the dependent variable.}
+\item{\code{"individual"}}{(default) Uses the number of non-missing observations
+for the variable used as the dependent variable.}
 \item{\code{"average"}}{Uses the average number of non-missing observations
 across all variables.}
 \item{\code{"max"}}{Uses the maximum number of non-missing observations across
@@ -50,33 +51,36 @@ all variables.}
 }}
 
 \item{ic_type}{Type of information criterion to compute for model selection.
-Options are \code{bic} (default), \code{aic}, \code{aicc}.}
+Options are \code{"bic"} (default), \code{"aic"}, and \code{"aicc"}.}
 
 \item{ordered}{Logical vector indicating whether each variable in \code{data}
 should be treated as ordered categorical when computing the correlation
 matrix. If a single logical value is supplied, it is recycled to all
-variables. Only used when \code{data} is provided.}
+variables. Defaults to \code{FALSE}. Only used when \code{data} is provided without
+\code{mat}.}
 
 \item{missing_handling}{Character string specifying how the correlation
-matrix is estimated from \code{data} in the presence of missing values. Possible
-values are:
+matrix is estimated from \code{data} in the presence of missing values. Ignored
+if \code{data} contains no missing values. Possible values are:
 \describe{
-\item{\code{"two-step-em"}}{Uses a classical EM algorithm to estimate the
-correlation matrix from \code{data}.}
+\item{\code{"two-step-em"}}{(default) Uses a classical EM algorithm to estimate
+the correlation matrix from \code{data}. Treats all variables as continuous and
+cannot be combined with \code{ordered = TRUE}.}
 \item{\code{"stacked-mi"}}{Uses stacked multiple imputation to estimate the
 correlation matrix from \code{data}.}
-\item{\code{"pairwise"}}{Uses pairwise deletion to compute correlations from
-\code{data}.}
+\item{\code{"pairwise"}}{Uses pairwise deletion to compute Pearson correlations
+from \code{data}. Cannot be combined with \code{ordered = TRUE}.}
 \item{\code{"listwise"}}{Uses listwise deletion to compute correlations from
 \code{data}.}
 }}
 
-\item{nimp}{Number of imputations (default: 20) to be used when
-\code{missing_handling = "stacked-mi"}.}
+\item{nimp}{Number of imputations to be used when
+\code{missing_handling = "stacked-mi"}. Defaults to \code{20}.}
 
 \item{imp_method}{Optional character vector specifying the imputation method
 for each variable in \code{data} when \code{missing_handling = "stacked-mi"}. Default is
-\code{NULL}, which uses the defaults of \pkg{mice}. See \code{\link[=cor_calc]{cor_calc()}} for details.}
+\code{NULL}, which uses the defaults of \pkg{mice}. Only used when \code{data} is
+provided without \code{mat}. See \code{\link[=cor_calc]{cor_calc()}} for details.}
 
 \item{...}{Further arguments passed to \code{\link[=cor_calc]{cor_calc()}} (e.g., \code{maxit}) and, when
 \code{missing_handling = "stacked-mi"}, on to \code{\link[mice:mice]{mice::mice()}} (e.g., \code{seed}).
@@ -85,7 +89,8 @@ Ignored otherwise.}
 \value{
 A list with the following elements:
 \describe{
-\item{regression}{Named vector of regression coefficients for the dependent variable.}
+\item{regression}{Named vector of standardized regression coefficients of
+the selected predictors.}
 \item{R2}{R-squared value of the regression model.}
 \item{n}{Sample size used in the regression model.}
 \item{args}{List of settings used in the regression model.}
@@ -167,7 +172,7 @@ result <- regression_opt(
 result$regression
 result$R2
 
-# For data with missingess using BIC
+# For data with missingness using BIC
 # Second variable of the data set as dependent variable
 # Using individual sample size of the dependent variable and the two-step EM algorithm
 
@@ -179,9 +184,9 @@ result_mis <- regression_opt(
  ic_type = "bic"
  )
 
- # View regression coefficients and R-squared
- result_mis$regression
- result_mis$R2
+# View regression coefficients and R-squared
+result_mis$regression
+result_mis$R2
 }
 \references{
 \insertAllCited{}

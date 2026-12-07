@@ -1,6 +1,6 @@
 #' @title Calculate sample size for the regression models
 #'
-#' @param data Data frame or matrix with data
+#' @param data Data frame or matrix with data.
 #' @param n_calc Character string indicating how sample size should be calculated:
 #'   \itemize{
 #'     \item `"individual"` – number of non-missing values per variable.
@@ -8,8 +8,10 @@
 #'     \item `"max"` – maximum number of non-missing observations across variables.
 #'     \item `"total"` – total number of rows in the dataset.
 #'   }
+#'   If `data` contains no missing values, the number of rows is used for all
+#'   variables regardless of `n_calc`, and a message is shown.
 #'
-#' @returns A numeric vector with sample sizes for each variable
+#' @returns A numeric vector with one sample size per variable.
 #' @noRd
 reg_calculate_sample_size <- function(data, n_calc = c("individual", "average", "max", "total")){
 
@@ -45,13 +47,19 @@ reg_calculate_sample_size <- function(data, n_calc = c("individual", "average", 
 
 #' @title Calculate information criterion for regression model based on residual variance
 #'
-#' @param resid_var Residual variance of the regression model
-#' @param n Integer; number of observations used to fit the model
-#' @param n_preds Integer; number of predictors in the model
-#' @param ic_type Character; type of information criterion to compute.
-#' Options: "AIC", "BIC", "AICc"
+#' @description
+#' Computes the information criterion from the maximum likelihood
+#' log-likelihood of a regression model,
+#' `-(n / 2) * (log(resid_var) + log(2 * pi) + 1)`. The number of parameters
+#' is `n_preds + 1`, i.e., the predictors and the intercept.
 #'
-#' @return A single numeric value with the information criterion
+#' @param resid_var Residual variance of the regression model.
+#' @param n Number of observations used to fit the model.
+#' @param n_preds Number of predictors in the model (without intercept).
+#' @param ic_type Type of information criterion to compute: `"bic"` (default),
+#' `"aic"`, or `"aicc"`.
+#'
+#' @return A single numeric value with the information criterion.
 #' @noRd
 reg_ic_calc <- function(resid_var, n, n_preds, ic_type = "bic"){
 
@@ -76,19 +84,20 @@ reg_ic_calc <- function(resid_var, n, n_preds, ic_type = "bic"){
 
 
 
-#' @title Calculate effective sample size for the graphical models
-#'
-#' @param data Data frame or matrix with data
+#' @param data Data frame or matrix with data.
 #' @param n_calc Character string indicating how sample size should be calculated:
 #'       \itemize{
-#'       \item `"average"` – average number of non-missing observations across variable pairs.
-#'       \item `"max"` – maximum number of non-missing observations across variable pairs.
+#'       \item `"average"` – average number of pairwise non-missing observations
+#'       across variable pairs, each pair counted once.
+#'       \item `"max"` – maximum number of pairwise non-missing observations
+#'       across variable pairs (without the diagonal).
 #'       \item `"total"` – total number of rows in the dataset.
 #'       }
-#' @param count_diagonal Logical; whether to include diagonal elements in the average sample size calculation
+#' @param count_diagonal Logical; whether to include the variable-specific
+#' numbers of non-missing observations (diagonal elements) in the average.
+#' Only used for `n_calc = "average"`.
 #'
-#' @returns A numeric value with the effective sample size
-#' @noRd
+#' @returns A numeric value with the effective sample size.
 mat_calculate_sample_size <- function(data, n_calc = c("average", "max", "total"),
                                       count_diagonal = TRUE) {
 
@@ -124,18 +133,25 @@ mat_calculate_sample_size <- function(data, n_calc = c("average", "max", "total"
 
 #' @title Computes information criterion for graphical models
 #'
-#' @param data Optional data matrix or data frame. Required if
-#' `likelihood = "obs_based"`.
+#' @description
+#' The number of parameters is the number of non-zero off-diagonal entries
+#' (edges) in `theta`. For `likelihood = "obs_based"`, `theta` is first
+#' rescaled to an inverse correlation matrix, and `data` and `mu` are rescaled
+#' accordingly, before the log-likelihood is summed over all missing data
+#' patterns.
+#'
+#' @param data Optional data matrix or data frame with the standardized
+#' network variables. Required if `likelihood = "obs_based"`.
 #' @param sample_cor Optional sample correlation matrix. Required if
-#' `data` is not provided.
-#' @param theta Precision matrix of the graphical model
-#' @param mu Optional vector of variable means. Required if
-#' `likelihood = "obs_based"`.
-#' @param n Integer; effective sample size for the model.
-#' @param ic_type Type of information criterion to compute. Options are: `"bic"`,
-#' `"ebic"` and `"aic"`.
+#' `likelihood = "mat_based"`.
+#' @param theta Precision matrix of the graphical model.
+#' @param mu Optional vector of variable means of the standardized data.
+#' Required if `likelihood = "obs_based"`.
+#' @param n Effective sample size for the model.
+#' @param ic_type Type of information criterion to compute. Options are:
+#' `"ebic"` (default), `"bic"`, and `"aic"`.
 #' @param extended_gamma Numeric; tuning parameter for the extended information
-#' criterion
+#' criterion. Defaults to `0.5`.
 #' @param likelihood Character string; which likelihood to use for the
 #' IC calculation. Possible values are:
 #'      \itemize{
@@ -229,14 +245,14 @@ mat_ic_calc <- function(data = NULL, sample_cor = NULL, theta, mu = NULL, n,
 #' @param mu Vector of variable means
 #'
 #' @returns A single numeric value giving the log-likelihood contribution of
-#' all observations belongig to the specific missing data pattern
+#' all observations belonging to the specific missing data pattern
 #' @noRd
 pattern_ll <- function (data, rows, cols, sigma, theta, mu){
 
   # reduce X to observations belonging to this pattern
   observations <- data[rows, cols, drop = F]
 
-  # check thatt observations is not empty
+  # check that observations is not empty
   if (ncol(observations) == 0){
     warning("There are observations with no observed variables. Their log-likelihood contribution is \n set to zero. Consider rerunning the analysis without these observations as they still count \n towards the number of observations.")
     return(0)
@@ -245,7 +261,8 @@ pattern_ll <- function (data, rows, cols, sigma, theta, mu){
   # define submatrix of sigma with only observed variables
   sigma_oo <- sigma[cols, cols, drop = FALSE]
 
-  # use lavaan to get submatrix of the inverse without needing to invert
+  # get the inverse of the observed submatrix of sigma without a full inversion
+  # (adapted from lavaan, see mat_inverse_update())
   na_idx <- which(!cols)
   theta_oo <- mat_inverse_update(theta = theta,
                                  rm_idx = na_idx,
@@ -254,10 +271,10 @@ pattern_ll <- function (data, rows, cols, sigma, theta, mu){
   # pre term involving number of observed variables
   pre_log <- ncol(observations) * log(2 * pi)
 
-  # log determinant of the correlation matrix
+  # log determinant of the covariance matrix of the observed variables
   logdet <- log(det(sigma_oo))
 
-  # mahalanobis distance seperately for every row
+  # mahalanobis distance separately for every row
   # first, center the observations by subtracting the mean
   observations_cen <- as.matrix(sweep(observations, 2, mu[cols], FUN = "-"))
    # now calculate the mahalanobis distance
@@ -276,13 +293,13 @@ pattern_ll <- function (data, rows, cols, sigma, theta, mu){
 #' @param theta Symmetric, positive definite inverse covariance matrix
 #' @param rm_idx Indices of rows/columns to be removed
 #' @param logdet Logical; whether to update the log-determinant attribute
-#' @param mat_logdet Log-determinant of the original covariance matrix (if `logdet = TRUE`)
+#' @param mat_logdet Log-determinant of the original covariance matrix. Only
+#' required if `logdet = TRUE`.
 #'
 #' @details
-#' This function imitates the behavior of the `lavaan` version 0.6.20
-#' \insertCite{lavaan.2025}{mantar}internal function
-#' \code{lav_matrix_symmetric_inverse_update} as this functionality was
-#' not exported in that version.
+#' This function imitates the behavior of the internal function
+#' \code{lav_matrix_symmetric_inverse_update} of \pkg{lavaan} (version
+#' 0.6.20), as this functionality was not exported in that version.
 #'
 #' @returns Updated inverse covariance matrix with removed rows/columns.
 #' If `logdet = TRUE`, the updated log-determinant is added as an attribute.

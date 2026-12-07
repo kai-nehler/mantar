@@ -1,14 +1,22 @@
 #' @title Multiple Regression based on a Covariance/Correlation Matrix
 #'
+#' @description
+#' Computes the regression coefficients and the residual variance of a
+#' multiple regression directly from a covariance or correlation matrix. For a
+#' correlation matrix, the coefficients are standardized and the residual
+#' variance equals \eqn{1 - R^2}.
+#'
 #' @param mat Covariance or correlation matrix.
 #' @param dep_ind Index of the dependent variable in `mat`.
-#' @param pred_ind Vector of indices for the predictor variables in `mat`.
+#' @param pred_ind Vector of indices of the predictor variables in `mat`. May
+#' be `NULL` or empty for the null model.
 #'
 #' @returns A list containing:
 #' \describe{
-#'  \item{beta}{Vector of regression coefficients for the predictors in
-#'  `pred_ind`. If no predictors are specified, this is `NULL`.}
-#'  \item{resid_var}{Residual variance of the regression model.}
+#'  \item{beta}{One-column matrix of regression coefficients for the predictors
+#'  in `pred_ind`. If no predictors are specified, this is `NULL`.}
+#'  \item{resid_var}{Residual variance of the regression model (the variance of
+#'  the dependent variable for the null model).}
 #'  }
 #' @noRd
 matrix_regression <- function(mat, dep_ind, pred_ind) {

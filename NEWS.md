@@ -4,8 +4,10 @@
 * `cor_calc()` ignored the `maxit` argument when using stacked multiple imputation and always used 10 iterations.
 * With stacked multiple imputation, variables treated as ordered were silently analyzed with Pearson instead of polychoric/polyserial correlations when their names were not syntactically valid (e.g., contained spaces).
 * The means used in the observed-data log-likelihood (`likelihood = "obs_based"` in `regularization_net()`) are now rescaled consistently with the data.
+* With `n_calc = "max"` and a user-supplied `ns` matrix, `regularization_net()` included the variable-specific sample sizes on the diagonal of `ns` when `n_calc = "max"`. It now uses only the pairwise sample sizes, consistent with the computation from `data` and with the documentation.
 * The validation of `ns` was skipped in `neighborhood_net()` when both `data` and `mat` were provided.
 * The validation of `n` was skipped in `regression_opt()` when `data` was provided.
+* When varying `gamma` (`vary = "gamma"` or `"both"`) in `regularization_net()` with `penalty = "scad"`, `"mcp"`, or `"adapt"`, only a single gamma value was evaluated instead of `n_gamma` values, because the number of values was passed as the step size of the grid. The grid now contains `n_gamma` equally spaced values.
 * The returned `cor_method` matrix contained auxiliary variables; it now only covers the network variables.
 * With `pcor_merge_rule = "or"`, `neighborhood_net()` could drop or misassign edges that were selected in only one of the two nodewise regressions when the network contained four or more variables. Such edges are now correctly included.
 

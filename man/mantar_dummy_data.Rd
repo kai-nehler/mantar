@@ -34,18 +34,29 @@ The following data sets are available:
 \itemize{
 \item \code{mantar_dummy_full_cont}: A complete data set of continuous
 variables without missing values.
-\item \code{mantar_dummy_mis_cont}: A data set of continuous variables with
-approximately 30\% missing values in each column.
+\item \code{mantar_dummy_mis_cont}: A data set of continuous variables
+with missing values.
 \item \code{mantar_dummy_full_cat}: A complete data set where variables are
 ordered categorical without missing values.
 \item \code{mantar_dummy_mis_cat}: A data set where variables are ordered
-categorical with approximately 25\% missing values in each column.
+categorical with missing values.
 \item \code{mantar_dummy_full_mix}: A complete data set with a mix of
-continuous and ordered categorical variables without missing values.
-\item \code{mantar_dummy_mis_mix}: A data set with a mix of continuous and
-ordered categorical variables with approximately 25\% missing values in
-each column.
+continuous and ordered categorical variables without missing values. The
+variables \code{StressSens}, \code{SelfAware}, \code{ThoughtFuture}, and
+\code{RespCriticism} are ordered categorical with 7 categories; the other
+variables are continuous.
+\item \code{mantar_dummy_mis_mix}: The same mix of continuous and ordered
+categorical variables as in \code{mantar_dummy_full_mix}, with missing
+values.
 }
+
+In the data sets with missing values, the proportion of missing values
+varies across variables: approximately 10\\% for the first four variables
+and approximately 35\\% to 40\\% for the last four variables.
+
+Ordered categorical variables are stored as numeric scores, not as
+factors. Specify them via the \code{ordered} argument of the estimation
+functions to treat them as ordered.
 }
 \examples{
 # Load selected data set

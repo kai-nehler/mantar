@@ -14,9 +14,9 @@
 #' @param ordered Logical vector indicating whether each variable in
 #' `network_vars` should be treated as ordered categorical when computing the
 #' correlation matrix. If a single logical value is supplied, it is recycled to
-#' all network variables. `ordered` only affects the correlation type, not the
-#' imputation; how variables are imputed depends on their class and on
-#' `imp_method` (see Details in [cor_calc()]).
+#' all network variables. Defaults to `FALSE`. `ordered` only affects the
+#' correlation type, not the imputation; how variables are imputed depends on
+#' their class and on `imp_method` (see Details in [cor_calc()]).
 #' @param network_vars Optional character or numeric vector specifying the variables
 #' for which the correlation matrix is returned, typically the variables used in
 #' subsequent network estimation. All selected variables must be numeric or
@@ -29,20 +29,21 @@
 #' values, and with `missing_handling = "two-step-em"` or `"stacked-mi"`.
 #' Default is `NULL`, which means that no auxiliary variables are used.
 #' @param missing_handling Character string specifying how the correlation
-#' matrix is estimated from `data` in the presence of missing values. Possible
-#' values are:
+#' matrix is estimated from `data` in the presence of missing values. Ignored
+#' if `data` contains no missing values. Possible values are:
 #' \describe{
-#'   \item{`"two-step-em"`}{Uses a classical EM algorithm to estimate the
-#'   correlation matrix from `data`.}
+#'   \item{`"two-step-em"`}{(default) Uses a classical EM algorithm to estimate
+#'   the correlation matrix from `data`. Treats all variables as continuous and
+#'   cannot be combined with `ordered = TRUE`.}
 #'   \item{`"stacked-mi"`}{Uses stacked multiple imputation to estimate the
 #'   correlation matrix from `data`.}
-#'   \item{`"pairwise"`}{Uses pairwise deletion to compute correlations from
-#'   `data`.}
+#'   \item{`"pairwise"`}{Uses pairwise deletion to compute Pearson correlations
+#'   from `data`. Cannot be combined with `ordered = TRUE`.}
 #'   \item{`"listwise"`}{Uses listwise deletion to compute correlations from
 #'   `data`.}
 #' }
-#' @param nimp Number of imputations (default: 20) to be used when
-#' `missing_handling = "stacked-mi"`.
+#' @param nimp Number of imputations to be used when
+#' `missing_handling = "stacked-mi"`. Defaults to `20`.
 #' @param imp_method Optional character vector specifying the imputation method
 #' for each variable when `missing_handling = "stacked-mi"`. Default is `NULL`,
 #' which uses the defaults of [mice::mice()]: predictive mean matching (`"pmm"`;
@@ -59,7 +60,7 @@
 #' method against the variable type; for example, `"pmm"` applied to an
 #' unordered factor treats its categories as ordered.
 #' @param maxit Maximum number of iterations for the imputation algorithm when
-#' `missing_handling = "stacked-mi"` (default: 10).
+#' `missing_handling = "stacked-mi"`. Defaults to `10`.
 #' @param ... Further arguments passed to internal functions. When
 #' `missing_handling = "stacked-mi"`, these are passed on to [mice::mice()]
 #' (e.g., `seed` or `printFlag`).
@@ -87,8 +88,12 @@
 #' as ordered depends only on `ordered`, not on its class: an ordered factor
 #' with `ordered = FALSE` enters the correlation matrix as continuous scores.
 #'
-#' Means are computed whenever all network variables are treated as continuous.
-#' If any network variable is treated as ordered, `means` is returned as `NULL`.
+#' If all network variables are treated as continuous, they are standardized
+#' with the means and standard deviations of their observed values before
+#' estimation, and the estimated means of the standardized variables are
+#' returned. In the presence of missing data, these means are not necessarily
+#' zero. If any network variable is treated as ordered, no standardization is
+#' applied and `means` is returned as `NULL`.
 #'
 #' Auxiliary variables are only used to improve the handling of missing values
 #' in the network variables and do not enter the returned correlation matrix.
@@ -101,9 +106,9 @@
 #' @returns A list containing:
 #' \describe{
 #'   \item{mat}{Estimated correlation matrix of the network variables.}
-#'   \item{means}{Vector of estimated means of the network variables. If any
-#'                network variable is treated as ordered, `means` is returned
-#'                as `NULL`.}
+#'   \item{means}{Vector of estimated means of the standardized network
+#'                variables. If any network variable is treated as ordered,
+#'                `means` is returned as `NULL`.}
 #'   \item{cor_method}{A matrix indicating the correlation method used for each
 #'                     pair of network variables.}
 #'   \item{imputed_data}{Imputed datasets used for estimation. For
@@ -112,7 +117,9 @@
 #'                       package (including the auxiliary variables); otherwise
 #'                       `NULL`. The imputation methods actually used are
 #'                       stored in `imputed_data$method`.}
-#'   \item{args}{List of settings used in the correlation estimation.}
+#'   \item{args}{List with the `missing_handling` method and the number of
+#'               imputations `nimp` actually used (`NULL` if not applicable,
+#'               e.g., without missing values).}
 #' }
 #'
 #' @references
@@ -334,7 +341,7 @@ cor_calc <- function(data, ordered = FALSE,
       if (length(dots) > 0L) mice_args[names(dots)] <- dots
       imputed_data <- suppressMessages(do.call(mice::mice, mice_args))
       stacked_data <- mice::complete(imputed_data, c(1:nimp))
-      #  convert variables imputed with "polr" back to their original numeric values
+      # convert variables imputed with "polr" back to their original numeric values
       stacked_data[polr_vars] <- Map(function(x, v) v[as.integer(x)],
                                      stacked_data[polr_vars], polr_values)
       colnames(stacked_data) <- original_names  # restore original column names
@@ -429,31 +436,19 @@ cor_calc <- function(data, ordered = FALSE,
 }
 
 
-transform_inverse <- function(inverse_cov){
-  rows <- nrow(inverse_cov)
-  cols <- ncol(inverse_cov)
-  cov <- solve(inverse_cov)
-  inverse_cor <- matrix(NA, rows, cols)
-
-  # it is important to do it this way, cause using solve, cov2cor and solve again introduces small errors
-  for (i in 1:rows){
-    for (j in 1:cols){
-      inverse_cor[i,j] <- inverse_cov[i,j] * sqrt(diag(cov)[i]) * sqrt(diag(cov)[j])
-    }
-  }
-  return(inverse_cor)
-}
-
-
-
 #' @title Handle Chosen Variables for Network and Auxiliary Variables
 #'
-#' @param vars Vector of the variables to be used.
-#' @param data Data frame containing the variables.
-#' @param mat Correlation matrix containing the variables.
-#' @param type Character string indicating the type of variables being handled.
+#' @param vars Numeric indices or character names of the selected variables,
+#' or `NULL`.
+#' @param data Data frame or matrix containing the variables.
+#' @param mat Correlation matrix containing the variables. Only used if `data`
+#' is `NULL`.
+#' @param type Character string indicating the type of variables being handled
+#' (`"network"` or `"auxiliary"`).
 #'
-#' @returns Numeric indices of the selected variables.
+#' @returns Character vector with the names of the selected variables. If
+#' `vars` is `NULL`, all variable names for `type = "network"` and `NULL` for
+#' `type = "auxiliary"`.
 #' @noRd
 chosen_vars_handling <- function(vars, data = NULL, mat = NULL,
                                  type = c("network", "auxiliary")) {

@@ -26,10 +26,11 @@ to be included in the network. May include missing values. If \code{data} is not
 provided (\code{NULL}), a covariance or correlation matrix must be supplied in \code{mat}.}
 
 \item{ns}{Optional numeric sample size specification. Can be a single value
-(same sample size is used for all regressions) or a vector (e.g., variable-wise sample
-sizes). When \code{data} is provided and \code{ns} is \code{NULL}, sample sizes are derived
-automatically from \code{data}. When \code{mat} is supplied instead of raw data,
-\code{ns} must be provided and should reflect the sample size underlying \code{mat}.}
+(same sample size is used for all regressions) or a vector with one sample
+size per network variable. When \code{data} is provided and \code{ns} is \code{NULL}, sample
+sizes are derived automatically from \code{data}. When \code{mat} is supplied instead of
+raw data,\code{ns} must be provided and should reflect the sample size underlying
+\code{mat}.}
 
 \item{mat}{Optional covariance or correlation matrix for the variables to be
 included in the network. If \code{mat} is provided without \code{data}, \code{ns} must also
@@ -54,8 +55,8 @@ node-wise regression models are computed when \code{ns} is not supplied. If \cod
 is provided, its values are used directly and \code{n_calc} is ignored. Possible
 values are:
 \describe{
-\item{\code{"individual"}}{For each variable, uses the number of non-missing
-observations for that variable.}
+\item{\code{"individual"}}{(default) For each variable, uses the number of
+non-missing observations for that variable.}
 \item{\code{"average"}}{Computes the average number of non-missing observations
 across all variables and uses this average as the sample size for every
 variable.}
@@ -67,43 +68,45 @@ for every variable.}
 }}
 
 \item{ic_type}{Type of information criterion to compute for model selection in
-the node-wise regression models. Options are \code{bic} (default), \code{aic}, \code{aicc}.}
+the node-wise regression models. Options are \code{"bic"} (default), \code{"aic"}, and
+\code{"aicc"}.}
 
 \item{ordered}{Logical vector indicating whether each variable in
 \code{network_vars} should be treated as ordered categorical when computing the
 correlation matrix. If a single logical value is supplied, it is recycled to
-all network variables. \code{ordered} only affects the correlation type, not the
-imputation; how variables are imputed depends on their class and on
-\code{imp_method} (see Details in \code{\link[=cor_calc]{cor_calc()}}).}
+all network variables. Defaults to \code{FALSE}. \code{ordered} only affects the
+correlation type, not the imputation; how variables are imputed depends on
+their class and on \code{imp_method} (see Details in \code{\link[=cor_calc]{cor_calc()}}).}
 
 \item{pcor_merge_rule}{Character string specifying how regression weights
 from the node-wise models are merged into partial correlations. Possible
 values are:
 \describe{
-\item{\code{"and"}}{Estimates a partial correlation only if the regression
-weights in both directions (e.g., from node 1 to 2 and from node 2 to 1)
-are non-zero in the final models.}
+#'   \item{\code{"and"}}{(default) Estimates a partial correlation only if the
+regression weights in both directions (e.g., from node 1 to 2 and from node
+2 to 1) are non-zero in the final models.}
 \item{\code{"or"}}{Uses the available regression weight from one direction as
 the partial correlation if the corresponding regression in the other
 direction is not included in the final model.}
 }}
 
 \item{missing_handling}{Character string specifying how the correlation
-matrix is estimated from \code{data} in the presence of missing values. Possible
-values are:
+matrix is estimated from \code{data} in the presence of missing values. Ignored
+if \code{data} contains no missing values. Possible values are:
 \describe{
-\item{\code{"two-step-em"}}{Uses a classical EM algorithm to estimate the
-correlation matrix from \code{data}.}
+\item{\code{"two-step-em"}}{(default) Uses a classical EM algorithm to estimate
+the correlation matrix from \code{data}. Treats all variables as continuous and
+cannot be combined with \code{ordered = TRUE}.}
 \item{\code{"stacked-mi"}}{Uses stacked multiple imputation to estimate the
 correlation matrix from \code{data}.}
-\item{\code{"pairwise"}}{Uses pairwise deletion to compute correlations from
-\code{data}.}
+\item{\code{"pairwise"}}{Uses pairwise deletion to compute Pearson correlations
+from \code{data}. Cannot be combined with \code{ordered = TRUE}.}
 \item{\code{"listwise"}}{Uses listwise deletion to compute correlations from
 \code{data}.}
 }}
 
-\item{nimp}{Number of imputations (default: 20) to be used when
-\code{missing_handling = "stacked-mi"}.}
+\item{nimp}{Number of imputations to be used when
+\code{missing_handling = "stacked-mi"}. Defaults to \code{20}.}
 
 \item{imp_method}{Optional character vector specifying the imputation method
 for each variable when \code{missing_handling = "stacked-mi"}. Default is \code{NULL},
@@ -143,6 +146,8 @@ The selected regression coefficients are subsequently combined into partial
 correlations to form the final network.
 }
 \details{
+\loadmathjax
+
 This function estimates a network structure using neighborhood selection guided by information criteria.
 Simulations by \insertCite{williams.2019;textual}{mantar} indicated that using the \code{"and"} rule for merging regression weights tends to yield more accurate partial correlation estimates than the \code{"or"} rule.
 

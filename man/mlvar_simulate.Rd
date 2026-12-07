@@ -5,12 +5,12 @@
 \title{Simulate continuous data from a multilevel graphical VAR model}
 \usage{
 mlvar_simulate(
-  ntime = 50,
+  nbeep = 50,
   nperson = 10,
   nnode = 3,
   lag = 1,
   temporal_sparsity = 0.5,
-  temporal_prop_positive = 0.5,
+  temporal_prop_positive = 0.8,
   beta_fixed = NULL,
   temporal_beta_re_sd_range = c(0.1, 0.5),
   temporal_re_correlation_sparsity = 0.5,
@@ -32,7 +32,7 @@ mlvar_simulate(
 )
 }
 \arguments{
-\item{ntime}{Number of retained observations per person. A scalar is repeated.}
+\item{nbeep}{Number of retained observations per person. A scalar is repeated.}
 
 \item{nperson}{Number of persons.}
 
@@ -52,7 +52,7 @@ When supplied, \code{temporal_sparsity} and \code{temporal_prop_positive} are ig
 with a message; temporal random-effect settings remain in effect.}
 
 \item{temporal_beta_re_sd_range}{Lower and upper bounds for the random-effect
-SDs of person-specific temporal regression coefficients; default \code{c(.1, 1)}.}
+SDs of person-specific temporal regression coefficients; default \code{c(.1, .5)}.}
 
 \item{temporal_re_correlation_sparsity}{Proportion of zero off-diagonal
 marginal correlations among temporal random slopes. A value of \code{1}
@@ -70,11 +70,11 @@ the population network. Ignored if \code{theta_fixed} is supplied.}
 
 \item{theta_var}{Positive vector of \code{nnode} innovation variances; default
 \code{rep(1, nnode)}. If \code{theta_fixed} is provided, \code{theta_var} is ignored and
-replaced by \code{diag(theta_fixed)} with a message}
+replaced by \code{diag(theta_fixed)} with a message.}
 
 \item{theta_fixed}{Optional positive-definite \code{nnode} x \code{nnode}
 innovation covariance matrix. Overrides \code{contemporaneous_sparsity} and
-\code{theta_var} with a message Supplying it for \code{"random_ggm"} causes an
+\code{theta_var} with a message. Supplying it for \code{"random_ggm"} causes an
 error because its population covariance is computed from individual draws.}
 
 \item{contemporaneous_pcor_re_sd_range}{Lower and upper bounds for the
@@ -114,7 +114,7 @@ population temporal coefficients when enabled.}
 matrices without simulating the time-series observations.}
 }
 \value{
-An \code{mlGVARsim}-like object. \code{model_parameter$generation_info} reports requested and
+An \code{mlGVARsim}-like object. \code{model_parameters$generation_info} reports requested and
 realized sparsities and the final random-effect SDs after possible shrinking.
 }
 \description{
@@ -128,15 +128,18 @@ network structures.
 Compared with \code{modnets::mlGVARsim()}, this function omits moderation
 effects. It retains person-specific means, temporal coefficients, and
 contemporaneous innovation covariance matrices, as well as a burn-in
-period. When \code{beta_fixed} is generated, candidate population matrices
-are drawn until the VAR(1) stationarity condition is met.
+period. When \code{beta_fixed} is generated, it is scaled to a spectral
+radius of at most 0.8, which guarantees stationarity.
 
-The function first sets up the population parameters. If \code{beta_fixed}
-is generated, candidate temporal coefficient matrices are drawn until
-a stationary matrix is obtained. Person-specific innovation covariances
-are determined by \code{contemporaneous}. For \code{"random_ggm"}, the population
-innovation covariance is defined as the average of the generated
-person-specific covariance matrices.
+The function first sets up the population parameters. Person-specific
+innovation covariances are determined by \code{contemporaneous}. For
+\code{"random_ggm"}, the population innovation covariance is defined as
+the average of the generated person-specific covariance matrices.
+
+Population GGMs are generated from a diagonally dominant precision
+matrix (diagonal = 1.5 times the absolute row sum). Partial
+correlations therefore become smaller as the number of edges per node
+increases.
 
 The function then draws person-specific means and temporal coefficients.
 If any person's temporal matrix is nonstationary, the function reduces
@@ -146,8 +149,14 @@ temporal coefficients. For \code{"orthogonal_re"}, a separate step reduces
 the contemporaneous random-effect SDs if a person's precision matrix
 fails the positive-definiteness check.
 
+Because only stationary (and, for \code{"orthogonal_re"}, positive-definite)
+person-specific draws are accepted, the realized random-effect
+distributions are truncated. The reported random-effect SDs are those
+of the untruncated normal distributions; see
+\code{generation_info$shrinkage} for how often draws were rejected.
+
 Each time series starts at the person's node means. The first 100
-observations are discarded as burn-in, leaving \code{ntime} observations
+observations are discarded as burn-in, leaving \code{nbeep} observations
 per person. With \code{only_nets = TRUE}, the function returns the generating
 parameters and networks before simulating observations.
 }

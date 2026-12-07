@@ -10,13 +10,14 @@ ordered_suggest(data, max_categories = 7)
 \item{data}{Raw data matrix or data frame containing the variables to be
 included in the network. May include missing values.}
 
-\item{max_categories}{Maximum number of categories a variable may have to be
-treated as ordered (default: 7).}
+\item{max_categories}{Maximum number of distinct observed values a variable
+may have to be suggested as ordered. Defaults to \code{7}.}
 }
 \value{
-A logical vector of length \code{ncol(data)} indicating, for each variable, whether
-it is recommended to be treated as ordered (\code{TRUE}) or continuous
-(\code{FALSE}). Additionally, a message is printed to the console summarizing the
+A named logical vector of length \code{ncol(data)} indicating, for each
+variable, whether it is recommended to be treated as ordered (\code{TRUE}) or
+continuous (\code{FALSE}). If the amount of available information is too
+small, all entries are \code{FALSE}. Additionally, a message summarizes the
 recommendation in terms of which correlation methods to use.
 }
 \description{
@@ -28,7 +29,7 @@ beta-level heuristic.
 }
 \details{
 While polychoric correlations are generally more appropriate for ordered categorical
-data \insertCite{@foldness.2022}{mantar}, they may encounter estimation problems if
+data \insertCite{@foldnes.2022}{mantar}, they may encounter estimation problems if
 the number of available observations is small relative to the number of estimated
 parameters \insertCite{@see e.g., @johal.2023}{mantar}. Our preliminary simulations
 suggest that in such cases Pearson correlations may introduce less bias, an effect

@@ -9,12 +9,13 @@ network_density(x, directed = FALSE, include_diag = FALSE, tol = 0)
 \arguments{
 \item{x}{A square numeric matrix of edge weights.}
 
-\item{directed}{Logical. If \code{FALSE}, each node pair is counted once using
-the upper triangle of \code{x}. If \code{TRUE}, both directions are counted.}
+\item{directed}{Logical. If \code{FALSE} (default), each node pair is counted
+once using the upper triangle of \code{x}, so \code{x} is assumed to be symmetric.
+If \code{TRUE}, both directions are counted.}
 
 \item{include_diag}{Logical. If \code{TRUE}, diagonal entries are included as
 possible self-loops. This can be used to include autoregressive effects
-in a temporal network.}
+in a temporal network. Defaults to \code{FALSE}.}
 
 \item{tol}{A finite, non-negative threshold. Edge weights with an absolute
 value less than or equal to \code{tol} count as zero. Defaults to \code{0}.}

@@ -12,19 +12,20 @@
 #' `mat`. If both `data` and `mat` are supplied, `mat` is used for the
 #' regression, while `data` is only used to compute `n` (if not provided).
 #' @param n Numeric value specifying the sample size used in calculating the
-#' information criteria. If not provided, it is derived from `data`. When `mat`
-#' is supplied instead of raw data, `n` must be provided.
+#' information criteria. If not provided, it is derived from `data` according
+#' to `n_calc`. When `mat` is supplied instead of raw data, `n` must be provided.
 #' @param mat Optional covariance or correlation matrix for the variables to be
 #' included in the regression. If `mat` is provided without `data`, `n` must
 #' also be specified. If both `data` and `mat` are supplied, `mat` is used for
 #' the regression (see `data`).
-#' @param dep_ind Index of the column in `data` to be used as the dependent
-#' variable in the regression model.
+#' @param dep_ind Column index or column name of the variable in `data` (or in
+#' `mat`, if `data` is not provided) to be used as the dependent variable in the
+#' regression model.
 #' @param n_calc Character string specifying how the sample size is calculated
 #' when `n` is not provided. Possible values are:
 #' \describe{
-#'   \item{`"individual"`}{Uses the number of non-missing observations for the
-#'   variable used as the dependent variable.}
+#'   \item{`"individual"`}{(default) Uses the number of non-missing observations
+#'   for the variable used as the dependent variable.}
 #'   \item{`"average"`}{Uses the average number of non-missing observations
 #'   across all variables.}
 #'   \item{`"max"`}{Uses the maximum number of non-missing observations across
@@ -32,21 +33,24 @@
 #'   \item{`"total"`}{Uses the total number of rows in `data`.}
 #' }
 #' @param ic_type Type of information criterion to compute for model selection.
-#' Options are `bic` (default), `aic`, `aicc`.
+#' Options are `"bic"` (default), `"aic"`, and `"aicc"`.
 #' @param ordered Logical vector indicating whether each variable in `data`
 #' should be treated as ordered categorical when computing the correlation
 #' matrix. If a single logical value is supplied, it is recycled to all
-#' variables. Only used when `data` is provided.
+#' variables. Defaults to `FALSE`. Only used when `data` is provided without
+#' `mat`.
 #' @param imp_method Optional character vector specifying the imputation method
 #' for each variable in `data` when `missing_handling = "stacked-mi"`. Default is
-#' `NULL`, which uses the defaults of \pkg{mice}. See [cor_calc()] for details.
+#' `NULL`, which uses the defaults of \pkg{mice}. Only used when `data` is
+#' provided without `mat`. See [cor_calc()] for details.
 #' @param ... Further arguments passed to [cor_calc()] (e.g., `maxit`) and, when
 #' `missing_handling = "stacked-mi"`, on to [mice::mice()] (e.g., `seed`).
 #' Ignored otherwise.
 #'
 #' @return A list with the following elements:
 #' \describe{
-#'  \item{regression}{Named vector of regression coefficients for the dependent variable.}
+#'  \item{regression}{Named vector of standardized regression coefficients of
+#'  the selected predictors.}
 #'  \item{R2}{R-squared value of the regression model.}
 #'  \item{n}{Sample size used in the regression model.}
 #'  \item{args}{List of settings used in the regression model.}
@@ -129,7 +133,7 @@
 #' result$regression
 #' result$R2
 #'
-#' # For data with missingess using BIC
+#' # For data with missingness using BIC
 #' # Second variable of the data set as dependent variable
 #' # Using individual sample size of the dependent variable and the two-step EM algorithm
 #'
@@ -141,9 +145,9 @@
 #'  ic_type = "bic"
 #'  )
 #'
-#'  # View regression coefficients and R-squared
-#'  result_mis$regression
-#'  result_mis$R2
+#' # View regression coefficients and R-squared
+#' result_mis$regression
+#' result_mis$R2
 regression_opt <- function(data = NULL, n = NULL, mat = NULL, dep_ind,
                            n_calc = "individual", ic_type = "bic", ordered = FALSE,
                            missing_handling = "two-step-em", nimp = 20, imp_method = NULL, ...) {
@@ -192,7 +196,6 @@ regression_opt <- function(data = NULL, n = NULL, mat = NULL, dep_ind,
       n <- ns[dep_ind]
     } else {checker(n = n)}
 
-  # if mat is provided, transform to correlation matrix and check for n
     # if data and mat are provided, use mat for the regression and data for n
   } else if (!is.null(data) && !is.null(mat)) {
     msg <- "Both 'data' and 'mat' are provided. 'mat' will be used for the regression"
@@ -210,7 +213,7 @@ regression_opt <- function(data = NULL, n = NULL, mat = NULL, dep_ind,
     mat <- stats::cov2cor(mat)
     nimp <- missing_handling <- cor_method <- imp_method <- NULL
 
-    # if only mat is provided, transform to correlation matrix and check for n
+  # if only mat is provided, transform to correlation matrix and check for n
   } else if (!is.null(mat)) {
     if (is.null(n)) {
       stop("If 'mat' is provided, 'n' must also be specified.")
@@ -225,7 +228,7 @@ regression_opt <- function(data = NULL, n = NULL, mat = NULL, dep_ind,
                          possible_pred_ind = setdiff(1:ncol(mat), dep_ind),
                      n = n, ic_type = ic_type)
 
-  # Retrive the estimated beta weights and assign names
+  # Retrieve the estimated beta weights and assign names
   regression <- mod$actual_betas
   names(regression) <- colnames(mat)[mod$actual_preds]
 
@@ -249,15 +252,17 @@ regression_opt <- function(data = NULL, n = NULL, mat = NULL, dep_ind,
 #'
 #' @description Internal helper that performs a greedy stepwise search for
 #' predictors of a given dependent variable, using an information criterion
-#' (e.g., AIC or BIC) as selection rule. Predictors are added or removed one
-#' at a time based on whether they improve the information criterion.
+#' (e.g., AIC or BIC) as selection rule. In each step, the single addition or
+#' removal of a predictor that improves the information criterion most is
+#' applied, until no further improvement is possible.
 #'
-#' @param mat Correlation matrix
-#' @param dep_ind Index of the dependent variable in of `mat`
-#' @param possible_pred_ind Vector of indices for the possible predictor variables in `mat`
-#' @param n Sample size for information criteria calculation
-#' @param ic_type Type of information criterion to compute.
-#' Options: "AIC", "BIC", "AICc"
+#' @param mat Correlation matrix.
+#' @param dep_ind Index of the dependent variable in `mat`.
+#' @param possible_pred_ind Vector of indices of the possible predictor
+#' variables in `mat`.
+#' @param n Sample size for the information criterion calculation.
+#' @param ic_type Type of information criterion to compute: `"bic"` (default),
+#' `"aic"`, or `"aicc"`.
 #'
 #' @returns
 #' A list with the following elements:

@@ -26,9 +26,9 @@ vectors (see Details in \code{\link[=cor_calc]{cor_calc()}}).}
 \item{ordered}{Logical vector indicating whether each variable in
 \code{network_vars} should be treated as ordered categorical when computing the
 correlation matrix. If a single logical value is supplied, it is recycled to
-all network variables. \code{ordered} only affects the correlation type, not the
-imputation; how variables are imputed depends on their class and on
-\code{imp_method} (see Details in \code{\link[=cor_calc]{cor_calc()}}).}
+all network variables. Defaults to \code{FALSE}. \code{ordered} only affects the
+correlation type, not the imputation; how variables are imputed depends on
+their class and on \code{imp_method} (see Details in \code{\link[=cor_calc]{cor_calc()}}).}
 
 \item{network_vars}{Optional character or numeric vector specifying the variables
 for which the correlation matrix is returned, typically the variables used in
@@ -44,21 +44,22 @@ values, and with \code{missing_handling = "two-step-em"} or \code{"stacked-mi"}.
 Default is \code{NULL}, which means that no auxiliary variables are used.}
 
 \item{missing_handling}{Character string specifying how the correlation
-matrix is estimated from \code{data} in the presence of missing values. Possible
-values are:
+matrix is estimated from \code{data} in the presence of missing values. Ignored
+if \code{data} contains no missing values. Possible values are:
 \describe{
-\item{\code{"two-step-em"}}{Uses a classical EM algorithm to estimate the
-correlation matrix from \code{data}.}
+\item{\code{"two-step-em"}}{(default) Uses a classical EM algorithm to estimate
+the correlation matrix from \code{data}. Treats all variables as continuous and
+cannot be combined with \code{ordered = TRUE}.}
 \item{\code{"stacked-mi"}}{Uses stacked multiple imputation to estimate the
 correlation matrix from \code{data}.}
-\item{\code{"pairwise"}}{Uses pairwise deletion to compute correlations from
-\code{data}.}
+\item{\code{"pairwise"}}{Uses pairwise deletion to compute Pearson correlations
+from \code{data}. Cannot be combined with \code{ordered = TRUE}.}
 \item{\code{"listwise"}}{Uses listwise deletion to compute correlations from
 \code{data}.}
 }}
 
-\item{nimp}{Number of imputations (default: 20) to be used when
-\code{missing_handling = "stacked-mi"}.}
+\item{nimp}{Number of imputations to be used when
+\code{missing_handling = "stacked-mi"}. Defaults to \code{20}.}
 
 \item{imp_method}{Optional character vector specifying the imputation method
 for each variable when \code{missing_handling = "stacked-mi"}. Default is \code{NULL},
@@ -77,7 +78,7 @@ method against the variable type; for example, \code{"pmm"} applied to an
 unordered factor treats its categories as ordered.}
 
 \item{maxit}{Maximum number of iterations for the imputation algorithm when
-\code{missing_handling = "stacked-mi"} (default: 10).}
+\code{missing_handling = "stacked-mi"}. Defaults to \code{10}.}
 
 \item{...}{Further arguments passed to internal functions. When
 \code{missing_handling = "stacked-mi"}, these are passed on to \code{\link[mice:mice]{mice::mice()}}
@@ -87,9 +88,9 @@ unordered factor treats its categories as ordered.}
 A list containing:
 \describe{
 \item{mat}{Estimated correlation matrix of the network variables.}
-\item{means}{Vector of estimated means of the network variables. If any
-network variable is treated as ordered, \code{means} is returned
-as \code{NULL}.}
+\item{means}{Vector of estimated means of the standardized network
+variables. If any network variable is treated as ordered,
+\code{means} is returned as \code{NULL}.}
 \item{cor_method}{A matrix indicating the correlation method used for each
 pair of network variables.}
 \item{imputed_data}{Imputed datasets used for estimation. For
@@ -98,7 +99,9 @@ are returned as a \code{mids} object from the \pkg{mice}
 package (including the auxiliary variables); otherwise
 \code{NULL}. The imputation methods actually used are
 stored in \code{imputed_data$method}.}
-\item{args}{List of settings used in the correlation estimation.}
+\item{args}{List with the \code{missing_handling} method and the number of
+imputations \code{nimp} actually used (\code{NULL} if not applicable,
+e.g., without missing values).}
 }
 }
 \description{
@@ -131,8 +134,12 @@ network variables are fully observed. Whether a network variable is treated
 as ordered depends only on \code{ordered}, not on its class: an ordered factor
 with \code{ordered = FALSE} enters the correlation matrix as continuous scores.
 
-Means are computed whenever all network variables are treated as continuous.
-If any network variable is treated as ordered, \code{means} is returned as \code{NULL}.
+If all network variables are treated as continuous, they are standardized
+with the means and standard deviations of their observed values before
+estimation, and the estimated means of the standardized variables are
+returned. In the presence of missing data, these means are not necessarily
+zero. If any network variable is treated as ordered, no standardization is
+applied and \code{means} is returned as \code{NULL}.
 
 Auxiliary variables are only used to improve the handling of missing values
 in the network variables and do not enter the returned correlation matrix.

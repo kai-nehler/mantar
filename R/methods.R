@@ -1,3 +1,49 @@
+#' @title Methods for mantar Objects
+#'
+#' @name mantar_methods
+#'
+#' @description
+#' Print, summary, and plot methods for networks estimated with
+#' [neighborhood_net()] or [regularization_net()] and for regressions
+#' estimated with [regression_opt()].
+#'
+#' @param x An object of class `mantar_network` (for `print()` and `plot()`),
+#' `mantar_regression` (for `print()`), or a summary object created by
+#' `summary()`.
+#' @param object An object of class `mantar_neighborhood`,
+#' `mantar_regularization`, or `mantar_regression`.
+#' @param layout Layout passed to [qgraph::qgraph()]. Defaults to `"spring"`.
+#' @param ... Further arguments passed to [qgraph::qgraph()] for `plot()`;
+#' not used otherwise.
+#'
+#' @details
+#' `print()` shows the estimated partial correlation matrix of a network or
+#' the regression coefficients of the selected predictors.
+#'
+#' `summary()` collects the network density (see [network_density()]), the
+#' sample size(s), and the estimation settings of a network, or the
+#' coefficients, \eqn{R^2}, the sample size, and the estimation settings of a
+#' regression. Printing the summary displays this information in readable
+#' form.
+#'
+#' `plot()` draws the network with [qgraph::qgraph()] and requires the
+#' \pkg{qgraph} package.
+#'
+#' @returns
+#' `print()` methods return `x` invisibly. `summary()` methods return an
+#' object of class `summary.mantar_neighborhood`,
+#' `summary.mantar_regularization`, or `summary.mantar_regression`, a list
+#' with the elements described in Details. `plot()` returns the object
+#' created by [qgraph::qgraph()], invisibly.
+#'
+#' @examples
+#' result <- neighborhood_net(data = mantar_dummy_full_cont)
+#' result
+#' summary(result)
+#' if (requireNamespace("qgraph", quietly = TRUE)) {
+#'   plot(result)
+#' }
+#'
 #' @export
 print.mantar_network <- function(x, ...) {
   print(x$pcor)
@@ -5,7 +51,7 @@ print.mantar_network <- function(x, ...) {
   invisible(x)
 }
 
-
+#' @rdname mantar_methods
 #' @export
 summary.mantar_neighborhood <- function(object, ...) {
   stopifnot(inherits(object, "mantar_neighborhood"))
@@ -24,6 +70,7 @@ summary.mantar_neighborhood <- function(object, ...) {
   return(result)
 }
 
+#' @rdname mantar_methods
 #' @export
 print.summary.mantar_neighborhood <- function(x, ...) {
   cat(sprintf("The density of the estimated network is %.3f\n\n", x$density))
@@ -54,6 +101,7 @@ print.summary.mantar_neighborhood <- function(x, ...) {
   invisible(x)
 }
 
+#' @rdname mantar_methods
 #' @export
 summary.mantar_regularization <- function(object, ...) {
   stopifnot(inherits(object, "mantar_regularization"))
@@ -72,6 +120,7 @@ summary.mantar_regularization <- function(object, ...) {
   return(result)
 }
 
+#' @rdname mantar_methods
 #' @export
 print.summary.mantar_regularization <- function(x, ...) {
   cat(sprintf("The density of the estimated network is %.3f\n\n", x$density))
@@ -102,7 +151,7 @@ print.summary.mantar_regularization <- function(x, ...) {
   invisible(x)
 }
 
-
+#' @rdname mantar_methods
 #' @export
 plot.mantar_network <- function(x, layout = "spring", ...) {
   if (!requireNamespace("qgraph", quietly = TRUE)) {
@@ -116,6 +165,7 @@ plot.mantar_network <- function(x, layout = "spring", ...) {
   qgraph::qgraph(x$pcor, layout = layout, ...)
 }
 
+#' @rdname mantar_methods
 #' @export
 print.mantar_regression <- function(x, ...) {
   print(x$regression)
@@ -123,6 +173,7 @@ print.mantar_regression <- function(x, ...) {
   invisible(x)
 }
 
+#' @rdname mantar_methods
 #' @export
 summary.mantar_regression <- function(object, ...) {
   stopifnot(inherits(object, "mantar_regression"))
@@ -138,6 +189,7 @@ summary.mantar_regression <- function(object, ...) {
   return(result)
 }
 
+#' @rdname mantar_methods
 #' @export
 print.summary.mantar_regression <- function(x, ...) {
   cat("Regression results:\n")

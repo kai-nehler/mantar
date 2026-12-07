@@ -1,9 +1,18 @@
 #' @title Checker function to validate inputs
 #'
-#' @param ... Any arguments to be checked.
+#' @description
+#' Central input validation for the functions of the package. Each check is
+#' only performed if the corresponding arguments are passed via `...`, so the
+#' function can be called several times with different subsets of arguments.
+#' The arguments are never modified.
 #'
-#' @returns Either stops execution with an error message if checks fail, or
-#'          returns NULL invisibly if all checks pass.
+#' @param called_from Optional character string identifying the calling
+#'   context for checks that differ between functions: `"neighborhood"`,
+#'   `"regularization"`, `"before_network_vars_check"`, or
+#'   `"after_network_vars_check"`.
+#' @param ... Named arguments to be checked.
+#'
+#' @returns `NULL` invisibly if all checks pass; otherwise an error is thrown.
 #' @noRd
 checker <- function(called_from = NULL, ...) {
   # Capture arguments
@@ -197,7 +206,7 @@ checker <- function(called_from = NULL, ...) {
     }
   }
 
-  # mlVAR Simulation dimensions
+  # mlvar_simulate(): number of beeps per person
   if ("nbeep" %in% names(args)) {
     if (!is.numeric(args$nbeep) ||
         !(length(args$nbeep) %in% c(1L, args$nperson)) ||
@@ -217,7 +226,7 @@ checker <- function(called_from = NULL, ...) {
     }
   }
 
-  # mlVAR_sim check Temporal population network
+  # mlvar_simulate(): temporal population network
   if ("beta_fixed" %in% names(args)) {
     validate_population_matrix(args$beta_fixed, "beta_fixed", args$nnode)
 
@@ -237,7 +246,7 @@ checker <- function(called_from = NULL, ...) {
     )
   }
 
-  # Contemporaneous network
+  # mlvar_simulate(): contemporaneous network
   if ("theta_fixed" %in% names(args)) {
     validate_population_matrix(
       args$theta_fixed, "theta_fixed", args$nnode, positive_definite = TRUE
@@ -266,7 +275,7 @@ checker <- function(called_from = NULL, ...) {
     }
   }
 
-  # Between-person network
+  # mlvar_simulate(): between-person network and node means
   if ("between_cov" %in% names(args)) {
     validate_population_matrix(
       args$between_cov, "between_cov", args$nnode, positive_definite = TRUE
@@ -285,7 +294,7 @@ checker <- function(called_from = NULL, ...) {
     }
   }
 
-  # mlVAR sim Shrinkage factors
+  # mlvar_simulate(): shrinkage factors
   shrink_args <- c(
     "shrink_temporal_fixed_factor",
     "shrink_temporal_re_factor",
@@ -296,7 +305,7 @@ checker <- function(called_from = NULL, ...) {
   }
 
 
-  # mlVAR: long-format ESM data with person and beep identifiers
+  # mlVAR functions: long-format ESM data with person and beep identifiers
   if (all(c("data", "idvar", "beepvar", "network_vars") %in% names(args))) {
     data <- args$data
 
@@ -390,7 +399,11 @@ checker <- function(called_from = NULL, ...) {
 
 
 
-#' Check that a single numeric value lies between 0 and 1 (inclusive or exclusive)
+#' Check that a single numeric value lies between 0 and 1
+#'
+#' @param x Value to check.
+#' @param name Argument name used in the error message.
+#' @param inclusive Logical; if `FALSE`, 0 and 1 are not allowed.
 #' @noRd
 validate_proportion <- function(x, name, inclusive = TRUE) {
   if (length(x) != 1L || !is.numeric(x) || !is.finite(x) ||
@@ -404,6 +417,9 @@ validate_proportion <- function(x, name, inclusive = TRUE) {
 }
 
 #' Check a range of two finite, non-negative SD bounds
+#'
+#' @param x Numeric vector `c(lower, upper)` with `0 <= lower <= upper`.
+#' @param name Argument name used in the error message.
 #' @noRd
 validate_sd_range <- function(x, name) {
   if (length(x) != 2L || !is.numeric(x) || any(!is.finite(x)) ||
@@ -413,6 +429,12 @@ validate_sd_range <- function(x, name) {
 }
 
 #' Check the dimensions and entries of an optional population matrix
+#'
+#' @param x Matrix to check, or `NULL` (no check).
+#' @param name Argument name used in the error message.
+#' @param size Required number of rows and columns (`nnode`).
+#' @param positive_definite Logical; if `TRUE`, `x` must also be symmetric
+#'   and positive definite.
 #' @noRd
 validate_population_matrix <- function(x, name, size, positive_definite = FALSE) {
   if (is.null(x)) return(invisible(NULL))

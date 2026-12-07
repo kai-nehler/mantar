@@ -4,7 +4,7 @@ mlvar_mi <- function(
     beepvar,
     network_vars,
     nimp,
-    maxit,
+    maxit = 20,
     imp_format = c("long", "wide"),
     imp_method = NULL,
     auxiliary_vars = NULL,

@@ -51,21 +51,25 @@ included in the network. If \code{mat} is provided without \code{data}, \code{ns
 be specified. If both \code{data} and \code{mat} are supplied, \code{mat} is used for network
 estimation (see \code{data}).}
 
-\item{likelihood}{Character string specifying how the log-likelihood
-is computed. Possible values are:
+\item{likelihood}{Character string specifying how the log-likelihood used
+in the information criterion is computed. Possible values are:
 \describe{
-\item{\code{"obs_based"}}{Uses the observed-data log-likelihood.}
-\item{\code{"mat_based"}}{Uses log-likelihood based on the sample correlation matrix.}
+\item{\code{"obs_based"}}{(default) Uses the observed-data log-likelihood of the
+raw data. Requires \code{data} and that all network variables are treated as
+continuous (\code{ordered = FALSE}).}
+\item{\code{"mat_based"}}{Uses the log-likelihood based on the sample
+correlation matrix and the effective sample size.}
 }}
 
-\item{means}{Optional vector of variable means of the scaled raw data when no
-variables are treated as ordered. This argument is primarily intended for
-internal integration purposes (e.g., with \pkg{bootnet}) and should usually
-not be specified by users directly. It is only used when
-\code{likelihood = "obs_based"} and both raw data via \code{data} and a user-supplied
-matrix via \code{mat} are provided, as the means are not estimated from the data in
-this setting. Note that in the presence of missing data, the means of the
-scaled raw data are not necessarily zero. Ignored otherwise.}
+\item{means}{Optional vector of means of the network variables in \code{data}
+after standardization with the means and standard deviations of the observed
+values (as done by \code{\link[=scale]{scale()}}). Only used when \code{likelihood = "obs_based"} and
+both raw data via \code{data} and a user-supplied matrix via \code{mat} are provided,
+as the means are not estimated from the data in this setting; ignored
+otherwise. Note that in the presence of missing data, the true means are not
+necessarily zero even if the variables are centered. This argument
+is primarily intended for internal integration purposes (e.g.,
+with \pkg{bootnet}) and should usually not be specified by users directly.}
 
 \item{network_vars}{Optional character or numeric vector specifying the variables
 in the data set or matrix that are used for network estimation. When \code{data} is
@@ -86,17 +90,21 @@ entries of \code{ns} are combined. If both \code{data} and \code{ns} are supplie
 values in \code{ns} take precedence. This argument is ignored when \code{ns} is a
 single numeric value. Possible values are:
 \describe{
-\item{\code{"average"}}{Uses the average of the pairwise and variable-specific
-sample sizes across the entries of \code{ns}. Importantly, although \code{ns} is required
-as a matrix, off-diagonal elements are only considered once.}
-\item{\code{"max"}}{Uses the maximum pairwise sample size across variable pairs.}
+\item{\code{"average"}}{(default) Uses the average of the pairwise sample sizes
+(off-diagonal entries of \code{ns}, or the pairwise numbers of observed values
+in \code{data}) and, if \code{count_diagonal = TRUE}, the variable-specific sample
+sizes (diagonal entries). Each variable pair is counted only once, even
+though \code{ns} is a symmetric matrix.}
+\item{\code{"max"}}{Uses the maximum pairwise sample size across variable pairs
+(off-diagonal entries of \code{ns}, or the pairwise numbers of observed values
+in \code{data}). Variable-specific sample sizes are not considered.}
 \item{\code{"total"}}{Uses the total number of observations. Only applicable when
 \code{ns} is not provided and raw data are supplied via \code{data}.}
 }}
 
 \item{count_diagonal}{Logical; should observations contributing to the
 diagonal elements be included when computing the sample size? Only relevant
-when \code{n_calc = "average"} and \code{data} or \code{ns} are provided.}
+when \code{n_calc = "average"} and \code{data} or \code{ns} are provided. Defaults to \code{TRUE}.}
 
 \item{ic_type}{Character string specifying the type of information criterion
 used for model selection. Possible values are: \code{"aic"}, \code{"bic"}, and \code{"ebic"}.
@@ -104,54 +112,66 @@ If no input is provided, defaults to \code{"ebic"} when \code{penalty = "glasso"
 \code{"bic"} otherwise.}
 
 \item{extended_gamma}{Numeric gamma parameter used in the extended information
-criterion calculation. Only relevant when \code{ic_type = "ebic"}.}
+criterion calculation. Only relevant when \code{ic_type = "ebic"}. Defaults to
+\code{0.5}.}
 
 \item{penalty}{Character string indicating the type of penalty used for
-regularization. Available options are described in the Details section.}
+regularization. Defaults to \code{"atan"}. Available options are described in the
+Details section.}
 
 \item{vary}{Character string specifying which penalty parameter(s) are varied
 during regularization to determine the optimal network. Possible values are
-\code{"lambda"}, \code{"gamma"}, or \code{"both"}.}
+\code{"lambda"} (default), \code{"gamma"}, or \code{"both"}. For \code{penalty = "glasso"}, only
+\code{"lambda"} is allowed.}
 
-\item{n_lambda}{Number of lambda values to be evaluated. If not specified,
-the default is 100 when \code{penalty = "glasso"} and 50 if \code{lambda} is varied for.
-If \code{vary == "gamma"}, \code{n_lambda} is set to 1.}
+\item{n_lambda}{Number of lambda values to be evaluated when lambda is
+varied (\code{vary = "lambda"} or \code{"both"}). If \code{NULL} (default), 100 values are
+used for \code{penalty = "glasso"} and 50 otherwise. If \code{vary = "gamma"}, a
+single lambda value of \eqn{\sqrt{\log(p)/n}} is used instead.}
 
-\item{lambda_min_ratio}{Ratio of the smallest to the largest lambda value.}
+\item{lambda_min_ratio}{Ratio of the smallest to the largest lambda value.
+The largest lambda value is the largest absolute off-diagonal correlation.
+Defaults to \code{0.01}.}
 
-\item{n_gamma}{Number of gamma values to be evaluated. Is set to 1
-if \code{vary == "lambda"}.}
+\item{n_gamma}{Number of gamma values to be evaluated when gamma is varied
+(\code{vary = "gamma"} or \code{"both"}). Defaults to \code{50}. If \code{vary = "lambda"}, a
+single penalty-specific default value of gamma is used instead. Ignored for
+\code{penalty = "glasso"}.}
 
 \item{pen_diag}{Logical; should the diagonal elements be penalized in the
-regularization process?}
+regularization process? Defaults to \code{FALSE}.}
 
-\item{lambda}{Optional user-specified vector of lambda values.}
+\item{lambda}{Optional user-specified vector of lambda values. If supplied,
+these values are used instead of the generated grid.}
 
-\item{gamma}{Optional user-specified vector of gamma values.}
+\item{gamma}{Optional user-specified vector of positive gamma values. If
+supplied, these values are used instead of the generated grid or the
+penalty-specific default. Ignored for \code{penalty = "glasso"}.}
 
 \item{ordered}{Logical vector indicating whether each variable in
 \code{network_vars} should be treated as ordered categorical when computing the
 correlation matrix. If a single logical value is supplied, it is recycled to
-all network variables. \code{ordered} only affects the correlation type, not the
-imputation; how variables are imputed depends on their class and on
-\code{imp_method} (see Details in \code{\link[=cor_calc]{cor_calc()}}).}
+all network variables. Defaults to \code{FALSE}. \code{ordered} only affects the
+correlation type, not the imputation; how variables are imputed depends on
+their class and on \code{imp_method} (see Details in \code{\link[=cor_calc]{cor_calc()}}).}
 
 \item{missing_handling}{Character string specifying how the correlation
-matrix is estimated from \code{data} in the presence of missing values. Possible
-values are:
+matrix is estimated from \code{data} in the presence of missing values. Ignored
+if \code{data} contains no missing values. Possible values are:
 \describe{
-\item{\code{"two-step-em"}}{Uses a classical EM algorithm to estimate the
-correlation matrix from \code{data}.}
+\item{\code{"two-step-em"}}{(default) Uses a classical EM algorithm to estimate
+the correlation matrix from \code{data}. Treats all variables as continuous and
+cannot be combined with \code{ordered = TRUE}.}
 \item{\code{"stacked-mi"}}{Uses stacked multiple imputation to estimate the
 correlation matrix from \code{data}.}
-\item{\code{"pairwise"}}{Uses pairwise deletion to compute correlations from
-\code{data}.}
+\item{\code{"pairwise"}}{Uses pairwise deletion to compute Pearson correlations
+from \code{data}. Cannot be combined with \code{ordered = TRUE}.}
 \item{\code{"listwise"}}{Uses listwise deletion to compute correlations from
 \code{data}.}
 }}
 
-\item{nimp}{Number of imputations (default: 20) to be used when
-\code{missing_handling = "stacked-mi"}.}
+\item{nimp}{Number of imputations to be used when
+\code{missing_handling = "stacked-mi"}. Defaults to \code{20}.}
 
 \item{imp_method}{Optional character vector specifying the imputation method
 for each variable when \code{missing_handling = "stacked-mi"}. Default is \code{NULL},
@@ -178,8 +198,8 @@ A list with the following elements:
 \describe{
 \item{pcor}{Estimated partial correlation matrix corresponding to the
 selected (optimal) network.}
-\item{n}{Effective sample size used, either supplied
-directly via \code{n} or derived based on \code{n_calc}.}
+\item{n}{Effective sample size used, derived from \code{ns} or \code{data} based on
+\code{n_calc} (or \code{ns} itself if it is a single value).}
 \item{cor_method}{Correlation estimation method used for each
 variable pair.}
 \item{imputed_data}{The imputed data used for estimation, returned as a \code{mids} object from the \pkg{mice} package when
@@ -308,6 +328,11 @@ In contrast, the two-step EM algorithm provides accurate results primarily
 when the sample size is large relative to the amount of missingness and
 network complexity - but may still be preferred in such cases due to its much
 faster runtime.
+
+When \code{auxiliary_vars} are used, they inform the estimation of the
+correlation matrix and the means, but the observed-data log-likelihood used
+for model selection (\code{likelihood = "obs_based"}) is computed for the network
+variables only.
 }
 \examples{
 # Estimate regularized network from full data set
@@ -322,7 +347,7 @@ result$pcor
 # Estimate regularized network from data set with missings
 # Using correlation-matrix-based loglikelihood, glasso penalty,
 # and stacked multiple imputation to handle missings
-# set nimp to 10 for faster computation to in this example (not recommended
+# nimp is set to 10 for faster computation in this example (not recommended
 # in practice)
 result <- regularization_net(mantar_dummy_mis_mix,
                            likelihood = "mat_based",
