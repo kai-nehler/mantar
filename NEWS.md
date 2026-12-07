@@ -11,7 +11,7 @@
 * The returned `cor_method` matrix contained auxiliary variables; it now only covers the network variables.
 * With `pcor_merge_rule = "or"`, `neighborhood_net()` could drop or misassign edges that were selected in only one of the two nodewise regressions when the network contained four or more variables. Such edges are now correctly included.
 * `summary()` of a `regression_opt()` result failed to print when the sample size was not a whole number (e.g., with `n_calc = "average"`).
-* * The small-sample correction of the AICc (`ic_type = "aicc"` in `neighborhood_net()` and `regression_opt()`) was multiplied by the number of parameters, which penalized larger models too strongly. It now follows the documented definition.
+* The small-sample correction of the AICc (`ic_type = "aicc"` in `neighborhood_net()` and `regression_opt()`) was multiplied by the number of parameters, which penalized larger models too strongly. It now follows the documented definition.
 
 ## New defaults
 * `imp_method` now defaults to `NULL` in `cor_calc()`, `neighborhood_net()`, `regularization_net()`, and `regression_opt()`, which uses the default methods of `mice` for each variable type. Numeric variables are still imputed with predictive mean matching, so results for numeric data are unchanged.

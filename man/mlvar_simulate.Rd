@@ -6,19 +6,19 @@
 \usage{
 mlvar_simulate(
   nbeep = 50,
-  nperson = 10,
+  nperson = 25,
   nnode = 3,
   lag = 1,
   temporal_sparsity = 0.5,
   temporal_prop_positive = 0.8,
   beta_fixed = NULL,
-  temporal_beta_re_sd_range = c(0.1, 0.5),
+  temporal_beta_re_sd_range = c(0.1, 0.2),
   temporal_re_correlation_sparsity = 0.5,
   contemporaneous = c("wishart", "random_ggm", "fixed", "orthogonal_re"),
   contemporaneous_sparsity = 0.5,
   theta_var = rep(1, nnode),
   theta_fixed = NULL,
-  contemporaneous_pcor_re_sd_range = c(0.05, 0.05),
+  contemporaneous_pcor_re_sd_range = c(0.05, 0.1),
   between_sparsity = 0.5,
   fixed_mean_sd = 1,
   random_intercept_sd_range = c(1, 1),
@@ -32,90 +32,142 @@ mlvar_simulate(
 )
 }
 \arguments{
-\item{nbeep}{Number of retained observations per person. A scalar is repeated.}
+\item{nbeep}{Number of retained observations per person. Either a single
+value used for all persons or a vector with one value per person.
+Defaults to \code{50}.}
 
-\item{nperson}{Number of persons.}
+\item{nperson}{Number of persons. Defaults to \code{25}.}
 
-\item{nnode}{Number of nodes.}
+\item{nnode}{Number of nodes. Defaults to \code{3}.}
 
-\item{lag}{Number of lags. This reduced version supports \code{lag = 1}.}
+\item{lag}{Lag order of the VAR model. Currently, only \code{lag = 1} is
+supported.}
 
 \item{temporal_sparsity}{Proportion of all \code{nnode^2} population temporal
-coefficients set exactly to zero, including autoregressive coefficients.}
+coefficients set exactly to zero, including autoregressive coefficients.
+Defaults to \code{0.5}.}
 
 \item{temporal_prop_positive}{Probability that a nonzero population temporal
-coefficient is positive.}
+coefficient is positive. Defaults to \code{0.8}.}
 
 \item{beta_fixed}{Optional stationary \code{nnode} x \code{nnode} matrix of
-population temporal VAR(1) regression coefficients. \code{NULL} generates it.
+population temporal VAR(1) coefficients (rows = outcomes, columns =
+lagged predictors). If \code{NULL} (default), the matrix is generated.
 When supplied, \code{temporal_sparsity} and \code{temporal_prop_positive} are ignored
 with a message; temporal random-effect settings remain in effect.}
 
-\item{temporal_beta_re_sd_range}{Lower and upper bounds for the random-effect
-SDs of person-specific temporal regression coefficients; default \code{c(.1, .5)}.}
+\item{temporal_beta_re_sd_range}{Lower and upper bounds of the uniform
+distribution from which the random-effect SDs of the person-specific
+temporal coefficients are drawn. Defaults to \code{c(0.1, 0.2)}.}
 
 \item{temporal_re_correlation_sparsity}{Proportion of zero off-diagonal
-marginal correlations among temporal random slopes. A value of \code{1}
-makes these slopes mutually uncorrelated. Mean-slope correlations are zero.}
+correlations among the temporal random slopes. A value of \code{1}
+makes these slopes mutually uncorrelated. Random intercepts and temporal
+random slopes are always uncorrelated. Defaults to \code{0.5}.}
 
-\item{contemporaneous}{One of \code{"wishart"}, \code{"random_ggm"}, \code{"orthogonal_re"}
-or \code{"fixed"}. For \code{"orthogonal_re"}, independent deviations are applied
-to unique contemporaneous partial-correlation edges while the precision
-diagonal is fixed.}
+\item{contemporaneous}{Character string specifying how the person-specific
+contemporaneous innovation covariance matrices are generated. One of
+\code{"wishart"} (default), \code{"random_ggm"}, \code{"fixed"}, or \code{"orthogonal_re"}.
+See Details.}
 
 \item{contemporaneous_sparsity}{Proportion of zero edges in the generated
 contemporaneous partial-correlation network. For \code{contemporaneous = "random_ggm"},
 it applies to each person-specific network rather than to
-the population network. Ignored if \code{theta_fixed} is supplied.}
+the population network. Ignored if \code{theta_fixed} is supplied.
+Defaults to \code{0.5}.}
 
-\item{theta_var}{Positive vector of \code{nnode} innovation variances; default
-\code{rep(1, nnode)}. If \code{theta_fixed} is provided, \code{theta_var} is ignored and
-replaced by \code{diag(theta_fixed)} with a message.}
+\item{theta_var}{Positive vector of \code{nnode} innovation variances. Defaults
+to \code{rep(1, nnode)}. If \code{theta_fixed} is supplied, \code{theta_var} is ignored
+and replaced by \code{diag(theta_fixed)} with a message.}
 
 \item{theta_fixed}{Optional positive-definite \code{nnode} x \code{nnode}
-innovation covariance matrix. Overrides \code{contemporaneous_sparsity} and
-\code{theta_var} with a message. Supplying it for \code{"random_ggm"} causes an
-error because its population covariance is computed from individual draws.}
+population innovation covariance matrix. If \code{NULL} (default), the matrix
+is generated. When supplied, \code{contemporaneous_sparsity} and \code{theta_var}
+are ignored with a message. Cannot be combined with
+\code{contemporaneous = "random_ggm"}, because the population covariance is
+then computed from the person-specific matrices.}
 
-\item{contemporaneous_pcor_re_sd_range}{Lower and upper bounds for the
-random-effect SDs of unique contemporaneous partial-correlation edges.
-Used only for \code{contemporaneous = "orthogonal_re"}.}
+\item{contemporaneous_pcor_re_sd_range}{Lower and upper bounds of the
+uniform distribution from which the random-effect SDs of the
+contemporaneous partial correlations are drawn. Only used for
+\code{contemporaneous = "orthogonal_re"}; supplying it for other methods
+results in a warning. Defaults to \code{c(0.05, 0.1)}.}
 
-\item{between_sparsity}{Sparsity of the between-person partial-correlation
-network formed by person-specific node means.}
+\item{between_sparsity}{Proportion of zero edges in the between-person
+partial-correlation network of the person-specific node means.
+Defaults to \code{0.5}.}
 
-\item{fixed_mean_sd}{SD used to draw population node means from
-\code{N(0, fixed_mean_sd^2)}.}
+\item{fixed_mean_sd}{SD of the normal distribution with mean 0 from which
+the population node means are drawn. Defaults to \code{1}.}
 
-\item{random_intercept_sd_range}{Lower and upper bounds for the random-effect
-SDs of person-specific node means; default \code{c(1, 1)}.}
+\item{random_intercept_sd_range}{Lower and upper bounds of the uniform
+distribution from which the random-effect SDs of the person-specific node
+means are drawn. Defaults to \code{c(1, 1)}.}
 
 \item{between_cov}{Optional positive-definite \code{nnode} x \code{nnode}
 covariance matrix of the random intercepts. If supplied, its diagonal
 fixes the random-intercept variances; \code{between_sparsity} and
-\code{random_intercept_sd_range} are ignored with a message.}
+\code{random_intercept_sd_range} are ignored with a message. Defaults to
+\code{NULL}.}
 
-\item{shrink_temporal_re_factor}{Multiplicative factor for shrinking
-temporal random-slope SDs after failed temporal draws.}
+\item{shrink_temporal_re_factor}{Factor by which the temporal random-effect
+SDs are multiplied after a person-specific temporal matrix was
+nonstationary. Defaults to \code{0.9}.}
 
-\item{shrink_contemporaneous_re_factor}{Multiplicative factor for shrinking
-contemporaneous partial-correlation random-effect SDs if an individual
-precision matrix fails positive-definiteness checks.}
+\item{shrink_contemporaneous_re_factor}{Factor by which the contemporaneous
+random-effect SDs are multiplied after a person-specific precision matrix
+was not positive definite. Only used for
+\code{contemporaneous = "orthogonal_re"}. Defaults to \code{0.9}.}
 
-\item{shrink_temporal_fixed}{Whether population temporal coefficients may
-shrink following a nonstationary individual network.}
+\item{shrink_temporal_fixed}{Logical; whether the population temporal
+coefficients are also shrunk after a person-specific temporal matrix was
+nonstationary. Defaults to \code{FALSE}.}
 
-\item{shrink_temporal_fixed_factor}{Multiplicative factor for shrinking
-population temporal coefficients when enabled.}
+\item{shrink_temporal_fixed_factor}{Factor by which the population temporal
+coefficients are multiplied if \code{shrink_temporal_fixed = TRUE}.
+Defaults to \code{0.9}.}
 
-\item{max_shrink_attempts}{Maximum attempts for each shrinking loop.}
+\item{max_shrink_attempts}{Maximum number of shrinking steps, counted
+separately for the temporal and the contemporaneous part. An error is
+returned if it is reached. Defaults to \code{1000}.}
 
-\item{only_nets}{If \code{TRUE}, return population and person-specific model
-matrices without simulating the time-series observations.}
+\item{only_nets}{Logical; if \code{TRUE}, only the population and person-specific
+parameters are generated and no time series are simulated.
+Defaults to \code{FALSE}.}
 }
 \value{
-An \code{mlGVARsim}-like object. \code{model_parameters$generation_info} reports requested and
-realized sparsities and the final random-effect SDs after possible shrinking.
+For \code{nperson > 1}, an object of class \code{mlGVARsim}, which follows the
+structure of the output of \code{modnets::mlGVARsim()}. It is a list with the
+following elements:
+\describe{
+\item{\code{data}}{Data frame in long format with the nodes \code{V1}, \code{V2}, ...,
+the observation index \code{beep}, and the person identifier \code{ID}.}
+\item{\code{fixed_kappa}}{Population precision matrix of the innovations.}
+\item{\code{fixed_pcc}}{Population contemporaneous partial-correlation network.}
+\item{\code{fixed_beta}}{Population temporal coefficients (rows = outcomes,
+columns = lagged predictors).}
+\item{\code{fixed_pdc}}{Population temporal network as partial directed
+correlations. Transposed relative to \code{fixed_beta} (rows = lagged
+predictors, columns = outcomes).}
+\item{\code{between}}{Population between-person partial-correlation network.}
+\item{\code{vars}}{Names of the nodes.}
+\item{\code{idvar}}{Name of the person identifier.}
+\item{\code{lag}}{Lag order.}
+\item{\code{model_parameters}}{List with the generating parameters. \code{mu} and
+\code{beta} contain the population values (\code{mean}), the between-person SDs
+(\code{SD}), and the person-specific values (\code{subject}) of the node means
+and temporal coefficients. \code{theta} (innovation covariances), \code{omega_mu}
+(random-intercept covariances), \code{omega} and \code{omega_cor} (joint covariance
+and correlation matrix of all random effects) additionally contain the
+corresponding correlation, precision, and partial-correlation matrices.
+For \code{contemporaneous = "orthogonal_re"}, \code{gamma_theta} contains the
+contemporaneous nodewise regression coefficients. \code{generation_info}
+reports the requested and realized sparsities, the final random-effect
+SDs after possible shrinking, and the number of shrinking steps.}
+}
+For \code{nperson = 1}, \code{between} is not included, the object has class
+\code{GVARsim}, and \code{data} contains no \code{ID} column. With \code{only_nets = TRUE}, a
+list without \code{data} and without a class attribute is returned.
 }
 \description{
 Simulates continuous multivariate time series for one or more persons
@@ -131,15 +183,30 @@ contemporaneous innovation covariance matrices, as well as a burn-in
 period. When \code{beta_fixed} is generated, it is scaled to a spectral
 radius of at most 0.8, which guarantees stationarity.
 
-The function first sets up the population parameters. Person-specific
-innovation covariances are determined by \code{contemporaneous}. For
-\code{"random_ggm"}, the population innovation covariance is defined as
-the average of the generated person-specific covariance matrices.
+The function first sets up the population parameters. Population GGMs are
+generated from a diagonally dominant precision matrix (diagonal = 1.5 times
+the absolute row sum). Partial correlations therefore become smaller as the
+number of edges per node increases.
 
-Population GGMs are generated from a diagonally dominant precision
-matrix (diagonal = 1.5 times the absolute row sum). Partial
-correlations therefore become smaller as the number of edges per node
-increases.
+The person-specific innovation covariance matrices are determined by
+\code{contemporaneous}:
+\describe{
+\item{\code{"wishart"}}{(default) A sparse population GGM is generated. The
+person-specific covariance matrices are drawn from a Wishart distribution
+with \code{2 * nnode} degrees of freedom and the population covariance matrix
+as expected value. The person-specific networks are therefore generally
+not sparse.}
+\item{\code{"random_ggm"}}{Each person receives a separately generated sparse
+GGM with \code{contemporaneous_sparsity}, so the positions of the edges differ
+across persons. The population covariance matrix is the average of the
+person-specific covariance matrices.}
+\item{\code{"orthogonal_re"}}{A sparse population GGM is generated. For each
+person, independent normal deviations are added to all unique partial
+correlations (including those that are zero in the population), with
+SDs drawn from \code{contemporaneous_pcor_re_sd_range}. The diagonal of the
+precision matrix is kept fixed.}
+\item{\code{"fixed"}}{All persons share the population covariance matrix.}
+}
 
 The function then draws person-specific means and temporal coefficients.
 If any person's temporal matrix is nonstationary, the function reduces
@@ -159,4 +226,23 @@ Each time series starts at the person's node means. The first 100
 observations are discarded as burn-in, leaving \code{nbeep} observations
 per person. With \code{only_nets = TRUE}, the function returns the generating
 parameters and networks before simulating observations.
+}
+\examples{
+if (requireNamespace("mvtnorm", quietly = TRUE)) {
+  set.seed(2025)
+  sim <- mlvar_simulate(nbeep = 50, nperson = 20, nnode = 3)
+  head(sim$data)
+
+  # Population temporal and contemporaneous networks
+  sim$fixed_beta
+  sim$fixed_pcc
+
+  # Generate only the parameters, with random effects on the
+  # contemporaneous partial correlations
+  nets <- mlvar_simulate(nperson = 20, nnode = 3,
+                         contemporaneous = "orthogonal_re",
+                         only_nets = TRUE)
+  nets$model_parameters$generation_info$realized_sparsity
+}
+
 }

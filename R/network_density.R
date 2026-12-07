@@ -62,3 +62,19 @@ network_density <- function(x, directed = FALSE, include_diag = FALSE, tol = 0) 
 
   mean(abs(weights) > tol)
 }
+
+
+#' @title Number of zero entries for a given sparsity
+#'
+#' @description
+#' Rounds `n * sparsity` to the nearest integer, with halves always rounded
+#' up, so that the rounding direction does not depend on `n`.
+#'
+#' @param n Number of entries.
+#' @param sparsity Proportion of zero entries.
+#'
+#' @returns The number of zero entries as an integer.
+#' @noRd
+n_zero_entries <- function(n, sparsity) {
+  as.integer(floor(n * sparsity + 0.5 + sqrt(.Machine$double.eps)))
+}

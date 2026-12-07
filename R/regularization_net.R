@@ -183,8 +183,6 @@
 #'   \item \strong{SICA}: `penalty = "sica"`
 #'   \insertCite{lv.2009}{mantar}.
 #'
-#'
-#'
 #' }
 #'
 #' \strong{Information Criteria}

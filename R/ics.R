@@ -90,6 +90,7 @@ reg_ic_calc <- function(resid_var, n, n_preds, ic_type = "bic"){
 #' @param n_calc Character string indicating how sample size should be calculated:
 #'       \itemize{
 #'       \item `"average"` – average number of pairwise non-missing observations
+#'       across variable pairs, each pair counted once (see `count_diagonal`).
 #'       \item `"max"` – maximum number of pairwise non-missing observations
 #'       across variable pairs (without the diagonal).
 #'       \item `"total"` – total number of rows in the dataset.

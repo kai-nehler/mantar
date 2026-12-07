@@ -1,4 +1,4 @@
-# Arguments of setup_population() with the defaults of mlvar_simulate()
+# Valid example arguments for setup_population()
 setup_args <- function(nnode = 3, contemporaneous = "fixed", ...) {
   args <- list(
     nnode = nnode,

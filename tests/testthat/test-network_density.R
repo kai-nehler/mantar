@@ -138,3 +138,14 @@ test_that("errors in network_density() work", {
     fixed = TRUE
   )
 })
+
+#### Tests for n_zero_entries() ----
+
+test_that("n_zero_entries() rounds halves up independent of n", {
+  expect_identical(n_zero_entries(3, 0.5), 2L)
+  expect_identical(n_zero_entries(9, 0.5), 5L)
+  expect_identical(n_zero_entries(10, 0.45), 5L)
+  expect_identical(n_zero_entries(10, 0.4), 4L)
+  expect_identical(n_zero_entries(10, 0), 0L)
+  expect_identical(n_zero_entries(10, 1), 10L)
+})
