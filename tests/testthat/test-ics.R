@@ -54,10 +54,11 @@ test_that("reg_ic_calc() computes the information criteria", {
     -2 * ll + 2 * (n_preds + 1)
   )
 
-  k_aicc <- 2 + (2 * (n_preds + 1) * (n_preds + 2)) / (n - n_preds - 2)
+  k <- n_preds + 1
+  aic <- -2 * ll + 2 * k
   expect_equal(
     reg_ic_calc(resid_var = 1, n = n, n_preds = n_preds, ic_type = "aicc"),
-    -2 * ll + k_aicc * (n_preds + 1)
+    aic + 2 * k * (k + 1) / (n - k - 1)
   )
 })
 
@@ -373,6 +374,12 @@ test_that("errors in mat_inverse_update() work", {
 
   expect_error(
     mat_inverse_update(theta = theta, rm_idx = 1, logdet = TRUE, mat_logdet = NULL),
+    "`logdet = TRUE`, but `mat_logdet` is NULL. Provide the log-determinant of the original covariance matrix.",
+    fixed = TRUE
+  )
+
+  expect_error(
+    mat_inverse_update(theta = theta, rm_idx = 1, logdet = TRUE),
     "`logdet = TRUE`, but `mat_logdet` is NULL. Provide the log-determinant of the original covariance matrix.",
     fixed = TRUE
   )

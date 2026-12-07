@@ -120,7 +120,7 @@ mlvar_impute <- function(
     window = 1L,
     random_lag_slopes = FALSE,
     seed = NULL,
-    maxit = 5L,
+    maxit = 20,
     mice_args = list()) {
 
   imp_format <- match.arg(tolower(imp_format), choices = c("long", "wide"))

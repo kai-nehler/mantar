@@ -302,7 +302,7 @@ mlvar_scale_factors <- function(fit_list, scaled, output_scale) {
   lapply(to_raw, function(k) k / pooled_sd)
 }
 
-#' i, j * k_i / k_j  (rows = outcome; works for matrices and 3D arrays)
+#' `x[i, j] * k[i] / k[j]`  (rows = outcome; works for matrices and 3D arrays)
 #' @noRd
 rescale_coef <- function(x, k) sweep(sweep(x, 1L, k, "*"), 2L, k, "/")
 

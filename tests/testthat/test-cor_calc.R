@@ -260,32 +260,11 @@ test_that("errors in cor_calc() work", {
 })
 
 
-#### Tests for transform_inverse() ----
-
-test_that("transform_inverse() returns identity for identity inverse covariance", {
-  res <- transform_inverse(diag(3))
-
-  expect_true(is.matrix(res))
-  expect_equal(res, diag(3))
-})
-
-test_that("transform_inverse() preserves dimensions and symmetry", {
-  inv_cov <- matrix(c(
-    2, 0.5, 0.1,
-    0.5, 1, 0.3,
-    0.1, 0.3, 0.7
-  ), nrow = 3, byrow = TRUE)
-
-  res <- transform_inverse(inv_cov)
-
-  expect_equal(dim(res), dim(inv_cov))
-  expect_true(all(abs(res - t(res)) < 1e-10))
-})
 
 
 #### Tests for chosen_vars_handling() ----
 
-test_that("chosen_vars_handling() returns network variable indices", {
+test_that("chosen_vars_handling() returns network variable names", {
   dat <- data.frame(a = 1:3, b = 2:4, c = 3:5)
 
   expect_equal(
@@ -294,7 +273,7 @@ test_that("chosen_vars_handling() returns network variable indices", {
   )
 })
 
-test_that("chosen_vars_handling() returns auxiliary variable indices", {
+test_that("chosen_vars_handling() returns auxiliary variable names", {
   dat <- data.frame(a = 1:3, b = 2:4, c = 3:5)
 
   expect_equal(

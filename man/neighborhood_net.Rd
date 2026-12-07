@@ -82,7 +82,7 @@ their class and on \code{imp_method} (see Details in \code{\link[=cor_calc]{cor_
 from the node-wise models are merged into partial correlations. Possible
 values are:
 \describe{
-#'   \item{\code{"and"}}{(default) Estimates a partial correlation only if the
+\item{\code{"and"}}{(default) Estimates a partial correlation only if the
 regression weights in both directions (e.g., from node 1 to 2 and from node
 2 to 1) are non-zero in the final models.}
 \item{\code{"or"}}{Uses the available regression weight from one direction as

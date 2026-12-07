@@ -168,6 +168,9 @@
 #'   \item \strong{Log}: `penalty = "log"`
 #'   \insertCite{mazumder.2011}{mantar}.
 #'
+#'   \item \strong{Lq}: `penalty = "lq"`
+#'   \insertCite{fu.1998}{mantar}.
+#'
 #'   \item \strong{MCP}: `penalty = "mcp"`
 #'   \insertCite{zhang.2010}{mantar}.
 #'
@@ -179,6 +182,8 @@
 #'
 #'   \item \strong{SICA}: `penalty = "sica"`
 #'   \insertCite{lv.2009}{mantar}.
+#'
+#'
 #'
 #' }
 #'

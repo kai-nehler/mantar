@@ -183,7 +183,7 @@ test_that("print.summary.mantar_regularization() reports the matrix-based likeli
   )
   expect_output(
     print(s),
-    "Log-Likelihood calculation was based on the sample correlation matrix.",
+    "The log-likelihood calculation was based on the sample correlation matrix.",
     fixed = TRUE
   )
   expect_output(print(s), "Missing data were handled using 'two-step-em'.", fixed = TRUE)
@@ -296,6 +296,22 @@ test_that("print.summary.mantar_regression() reports R-squared and the sample si
   expect_output(
     print(s),
     "The sample size used in the predictor selection: 150",
+    fixed = TRUE
+  )
+})
+
+test_that("print.summary.mantar_regression() works with a non-integer sample size", {
+  obj <- list(
+    regression = c(X1 = 0.25),
+    R2 = 0.4,
+    n = 312.5,
+    args = list(ic_type = "bic")
+  )
+  class(obj) <- "mantar_regression"
+
+  expect_output(
+    print(summary(obj)),
+    "The sample size used in the predictor selection: 312.5",
     fixed = TRUE
   )
 })

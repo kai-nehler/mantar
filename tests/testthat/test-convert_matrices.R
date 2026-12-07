@@ -23,6 +23,29 @@ test_that("inv_to_net() computes partial correlations from the precision matrix"
   expect_equal(net[1, 2], 0.5 / sqrt(2 * 1))
 })
 
+#### Tests for transform_inverse() ----
+
+test_that("transform_inverse() returns identity for identity inverse covariance", {
+  res <- transform_inverse(diag(3))
+
+  expect_true(is.matrix(res))
+  expect_equal(res, diag(3))
+})
+
+test_that("transform_inverse() preserves dimensions and symmetry", {
+  inv_cov <- matrix(c(
+    2, 0.5, 0.1,
+    0.5, 1, 0.3,
+    0.1, 0.3, 0.7
+  ), nrow = 3, byrow = TRUE)
+
+  res <- transform_inverse(inv_cov)
+
+  expect_equal(dim(res), dim(inv_cov))
+  expect_true(all(abs(res - t(res)) < 1e-10))
+})
+
+
 #### Tests for cor_to_cov() ----
 
 test_that("cor_to_cov() scales a correlation matrix by the standard deviations", {

@@ -51,8 +51,8 @@ values.
 }
 
 In the data sets with missing values, the proportion of missing values
-varies across variables: approximately 10\\% for the first four variables
-and approximately 35\\% to 40\\% for the last four variables.
+varies across variables: approximately 10\% for the first four variables
+and approximately 35\% to 40\% for the last four variables.
 
 Ordered categorical variables are stored as numeric scores, not as
 factors. Specify them via the \code{ordered} argument of the estimation

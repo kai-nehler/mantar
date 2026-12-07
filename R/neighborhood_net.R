@@ -45,7 +45,7 @@
 #' from the node-wise models are merged into partial correlations. Possible
 #' values are:
 #' \describe{
-#'   #'   \item{`"and"`}{(default) Estimates a partial correlation only if the
+#'   \item{`"and"`}{(default) Estimates a partial correlation only if the
 #'   regression weights in both directions (e.g., from node 1 to 2 and from node
 #'   2 to 1) are non-zero in the final models.}
 #'   \item{`"or"`}{Uses the available regression weight from one direction as

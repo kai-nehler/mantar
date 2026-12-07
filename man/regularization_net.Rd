@@ -259,6 +259,9 @@ This is currently the default.
 \item \strong{Log}: \code{penalty = "log"}
 \insertCite{mazumder.2011}{mantar}.
 
+\item \strong{Lq}: \code{penalty = "lq"}
+\insertCite{fu.1998}{mantar}.
+
 \item \strong{MCP}: \code{penalty = "mcp"}
 \insertCite{zhang.2010}{mantar}.
 

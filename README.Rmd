@@ -13,7 +13,7 @@ knitr::opts_chunk$set(
 )
 ```
 
-# mantar - Missingness Alleviation for NeTwork Analysis in R <img src="man/figures/sticker.png" align="right" height="138" alt="mantar sticker" /></a>
+# mantar - Missingness Alleviation for NeTwork Analysis in R <img src="man/figures/sticker.png" align="right" height="138" alt="mantar sticker" />
 
 
 <!-- badges: start -->
@@ -36,7 +36,7 @@ The workflow is designed to support typical use cases in psychological research,
 
 ## Installation
 
-The current stable version (0.3.1) is [available on CRAN](https://cran.r-project.org/package=mantar) and can be installed using the usual approach:
+The current stable version is [available on CRAN](https://cran.r-project.org/package=mantar) and can be installed using the usual approach:
 
 ```{r, craninstall, eval = FALSE}
 install.packages("mantar")
@@ -44,12 +44,6 @@ install.packages("mantar")
 
 You can install the development version of `mantar` from 
 [GitHub](https://github.com/kai-nehler/mantar). To do so, you need the `remotes` package.
-
-```{r, remotecheck, echo = FALSE}
-if (!requireNamespace("remotes", quietly = TRUE)) {
-  install.packages("remotes")
-}
-```
 
 ```{r, remoteinstall, eval = FALSE}
 # install.packages("remotes")
@@ -70,8 +64,9 @@ data(mantar_dummy_mis_cont)
 Network analysis based on neighborhood selection can be performed using the `neighborhood_net()` function. By default, it uses the Bayesian Information Criterion (BIC) for model selection.
 
 ```{r, example network}
-result <- neighborhood_net(mantar_dummy_full_cont,
-                           missing_handling = "stacked-mi")
+result <- neighborhood_net(mantar_dummy_mis_cont,
+                           missing_handling = "stacked-mi",
+                           seed = 1901)
 summary(result)
 result$pcor
 ```
@@ -80,8 +75,10 @@ The summary shows the density of the estimated network and details about the est
 
 ## Further Documentation
 
-The package vignette provides:
+The package vignette (`vignette("mantar")`) provides:
 
 - network estimation workflows
 - missing-data recommendations
 - examples for both estimation approaches
+
+An overview of the print, summary, and plot methods is available via `?mantar_methods`.

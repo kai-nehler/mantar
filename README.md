@@ -1,7 +1,7 @@
 
 <!-- README.md is generated from README.Rmd. Please edit that file -->
 
-# mantar - Missingness Alleviation for NeTwork Analysis in R <img src="man/figures/sticker.png" align="right" height="138" alt="mantar sticker" /></a>
+# mantar - Missingness Alleviation for NeTwork Analysis in R <img src="man/figures/sticker.png" align="right" height="138" alt="mantar sticker" />
 
 <!-- badges: start -->
 
@@ -29,7 +29,7 @@ variable types.
 
 ## Installation
 
-The current stable version (0.3.1) is [available on
+The current stable version is [available on
 CRAN](https://cran.r-project.org/package=mantar) and can be installed
 using the usual approach:
 
@@ -66,39 +66,41 @@ the `neighborhood_net()` function. By default, it uses the Bayesian
 Information Criterion (BIC) for model selection.
 
 ``` r
-result <- neighborhood_net(mantar_dummy_full_cont,
-                           missing_handling = "stacked-mi")
-#> No missing values in data. Sample size for each variable is equal to the number of rows in the data.
+result <- neighborhood_net(mantar_dummy_mis_cont,
+                           missing_handling = "stacked-mi",
+                           seed = 1901)
 summary(result)
 #> The density of the estimated network is 0.321
 #> 
-#> Network was estimated using neighborhood selection with the information criterion: BIC
-#> and the 'and' rule for the inclusion of edges based on a full data set.
+#> Network was estimated using neighborhood selection on data with missing values.
+#> Missing data were handled using 'stacked-mi'.
+#> Stacked multiple imputation was performed with 20 imputations.
+#> The information criterion was BIC and the 'and' rule was used for edge inclusion.
 #> 
 #> The sample sizes used for the nodewise regressions were as follows:
 #> EmoReactivity     TendWorry    StressSens     SelfAware     Moodiness 
-#>           400           400           400           400           400 
+#>           360           362           363           360           248 
 #>      Cautious ThoughtFuture RespCriticism 
-#>           400           400           400
+#>           247           247           249
 result$pcor
-#>               EmoReactivity TendWorry StressSens SelfAware Moodiness  Cautious
-#> EmoReactivity     0.0000000 0.2055099  0.0000000 0.0000000 0.0000000 0.0000000
-#> TendWorry         0.2055099 0.0000000  0.0000000 0.3396183 0.0000000 0.0000000
-#> StressSens        0.0000000 0.0000000  0.0000000 0.0000000 0.1143278 0.0000000
-#> SelfAware         0.0000000 0.3396183  0.0000000 0.0000000 0.0000000 0.0000000
-#> Moodiness         0.0000000 0.0000000  0.1143278 0.0000000 0.0000000 0.3290979
-#> Cautious          0.0000000 0.0000000  0.0000000 0.0000000 0.3290979 0.0000000
-#> ThoughtFuture     0.0000000 0.1855478  0.1728659 0.0000000 0.0000000 0.0000000
-#> RespCriticism     0.0000000 0.0000000  0.0000000 0.1833561 0.2670060 0.2939731
+#>               EmoReactivity TendWorry StressSens SelfAware  Moodiness  Cautious
+#> EmoReactivity     0.0000000 0.2182326  0.0000000 0.0000000  0.0000000 0.0000000
+#> TendWorry         0.2182326 0.0000000  0.0000000 0.3733897  0.0000000 0.0000000
+#> StressSens        0.0000000 0.0000000  0.0000000 0.0000000  0.1510218 0.0000000
+#> SelfAware         0.0000000 0.3733897  0.0000000 0.0000000  0.0000000 0.0000000
+#> Moodiness         0.0000000 0.0000000  0.1510218 0.0000000  0.0000000 0.4030985
+#> Cautious          0.0000000 0.0000000  0.0000000 0.0000000  0.4030985 0.0000000
+#> ThoughtFuture     0.0000000 0.0000000  0.2643775 0.0000000 -0.2550416 0.2461469
+#> RespCriticism     0.0000000 0.0000000  0.0000000 0.0000000  0.4136281 0.0000000
 #>               ThoughtFuture RespCriticism
 #> EmoReactivity     0.0000000     0.0000000
-#> TendWorry         0.1855478     0.0000000
-#> StressSens        0.1728659     0.0000000
-#> SelfAware         0.0000000     0.1833561
-#> Moodiness         0.0000000     0.2670060
-#> Cautious          0.0000000     0.2939731
-#> ThoughtFuture     0.0000000     0.0000000
-#> RespCriticism     0.0000000     0.0000000
+#> TendWorry         0.0000000     0.0000000
+#> StressSens        0.2643775     0.0000000
+#> SelfAware         0.0000000     0.0000000
+#> Moodiness        -0.2550416     0.4136281
+#> Cautious          0.2461469     0.0000000
+#> ThoughtFuture     0.0000000     0.1948084
+#> RespCriticism     0.1948084     0.0000000
 ```
 
 The summary shows the density of the estimated network and details about
@@ -107,8 +109,11 @@ via `result$pcor`.
 
 ## Further Documentation
 
-The package vignette provides:
+The package vignette (`vignette("mantar")`) provides:
 
 - network estimation workflows
 - missing-data recommendations
 - examples for both estimation approaches
+
+An overview of the print, summary, and plot methods is available via
+`?mantar_methods`.

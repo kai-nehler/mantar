@@ -65,12 +65,13 @@ reg_ic_calc <- function(resid_var, n, n_preds, ic_type = "bic"){
 
   ic_type <- match.arg(tolower(ic_type), choices =c("aic", "bic", "aicc"))
 
-  # Determine penalty k based on the type
-  # add 1 to n_preds for the intercept in aicc calculation
+  # Determine the penalty per parameter based on the type; the number of
+  # parameters is n_preds + 1 (predictors and intercept). For aicc, multiplying
+  # by n_preds + 1 below gives AIC + 2k(k + 1) / (n - k - 1) with k = n_preds + 1
   k <- switch(ic_type,
               aic  = 2,
               bic  = log(n),
-              aicc = 2 + (2 * (n_preds + 1) * (n_preds + 2)) / (n - n_preds - 2)
+              aicc = 2 + (2 * (n_preds + 2)) / (n - n_preds - 2)
   )
 
   # calculate log-likelihood
@@ -83,12 +84,12 @@ reg_ic_calc <- function(resid_var, n, n_preds, ic_type = "bic"){
 }
 
 
-
+#' @title Calculate effective sample size for the graphical models
+#'
 #' @param data Data frame or matrix with data.
 #' @param n_calc Character string indicating how sample size should be calculated:
 #'       \itemize{
 #'       \item `"average"` – average number of pairwise non-missing observations
-#'       across variable pairs, each pair counted once.
 #'       \item `"max"` – maximum number of pairwise non-missing observations
 #'       across variable pairs (without the diagonal).
 #'       \item `"total"` – total number of rows in the dataset.
@@ -98,6 +99,7 @@ reg_ic_calc <- function(resid_var, n, n_preds, ic_type = "bic"){
 #' Only used for `n_calc = "average"`.
 #'
 #' @returns A numeric value with the effective sample size.
+#' @noRd
 mat_calculate_sample_size <- function(data, n_calc = c("average", "max", "total"),
                                       count_diagonal = TRUE) {
 
@@ -292,9 +294,10 @@ pattern_ll <- function (data, rows, cols, sigma, theta, mu){
 #'
 #' @param theta Symmetric, positive definite inverse covariance matrix
 #' @param rm_idx Indices of rows/columns to be removed
-#' @param logdet Logical; whether to update the log-determinant attribute
+#' @param logdet Logical; whether to update the log-determinant attribute.
+#' Defaults to `FALSE`.
 #' @param mat_logdet Log-determinant of the original covariance matrix. Only
-#' required if `logdet = TRUE`.
+#' required if `logdet = TRUE`. Defaults to `NULL`.
 #'
 #' @details
 #' This function imitates the behavior of the internal function
@@ -304,7 +307,7 @@ pattern_ll <- function (data, rows, cols, sigma, theta, mu){
 #' @returns Updated inverse covariance matrix with removed rows/columns.
 #' If `logdet = TRUE`, the updated log-determinant is added as an attribute.
 #' @noRd
-mat_inverse_update <- function(theta, rm_idx, logdet, mat_logdet){
+mat_inverse_update <- function(theta, rm_idx, logdet = FALSE, mat_logdet = NULL){
 
   # number of variables
   p <- ncol(theta)
