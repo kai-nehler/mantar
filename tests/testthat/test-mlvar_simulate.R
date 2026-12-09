@@ -57,7 +57,7 @@ test_that("mlvar_simulate() returns only the generating parameters with only_net
   )
 
   expect_null(sim$data)
-  expect_true(all(c("fixed_kappa", "fixed_pcc", "fixed_beta", "fixed_pdc",
+  expect_true(all(c("kappa_fixed", "pcc_fixed", "beta_fixed", "pdc_fixed",
                     "between", "model") %in% names(sim)))
   expect_length(sim$model$Beta$subject, 5)
   expect_equal(dim(sim$model$Beta$mean), c(3, 3, 1))
@@ -70,7 +70,7 @@ test_that("generated population temporal matrices are stationary", {
     temporal_beta_re_sd_range = c(0.05, 0.1)
   )
 
-  radius <- max(Mod(eigen(sim$fixed_beta, only.values = TRUE)$values))
+  radius <- max(Mod(eigen(sim$beta_fixed, only.values = TRUE)$values))
   expect_lte(radius, 0.8 + 1e-12)
 })
 
@@ -87,7 +87,7 @@ test_that("mlvar_simulate() uses a supplied beta_fixed", {
     fixed = TRUE
   )
 
-  expect_equal(sim$fixed_beta, beta)
+  expect_equal(sim$beta_fixed, beta)
   expect_true(is.na(sim$model$generation_info$requested_sparsity$temporal))
 })
 

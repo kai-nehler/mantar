@@ -93,12 +93,12 @@
 #' \describe{
 #'   \item{`data`}{Data frame in long format with the nodes `V1`, `V2`, ...,
 #'   the observation index `beep`, and the person identifier `ID`.}
-#'   \item{`fixed_kappa`}{Population precision matrix of the innovations.}
-#'   \item{`fixed_pcc`}{Population contemporaneous partial-correlation network.}
-#'   \item{`fixed_beta`}{Population temporal coefficients (rows = outcomes,
+#'   \item{`kappa_fixed`}{Population precision matrix of the innovations.}
+#'   \item{`pcc_fixed`}{Population contemporaneous partial-correlation network.}
+#'   \item{`beta_fixed`}{Population temporal coefficients (rows = outcomes,
 #'   columns = lagged predictors).}
-#'   \item{`fixed_pdc`}{Population temporal network as partial directed
-#'   correlations. Transposed relative to `fixed_beta` (rows = lagged
+#'   \item{`pdc_fixed`}{Population temporal network as partial directed
+#'   correlations. Transposed relative to `beta_fixed` (rows = lagged
 #'   predictors, columns = outcomes).}
 #'   \item{`between`}{Population between-person partial-correlation network.}
 #'   \item{`vars`}{Names of the nodes.}
@@ -179,8 +179,8 @@
 #'   head(sim$data)
 #'
 #'   # Population temporal and contemporaneous networks
-#'   sim$fixed_beta
-#'   sim$fixed_pcc
+#'   sim$beta_fixed
+#'   sim$pcc_fixed
 #'
 #'   # Generate only the parameters, with random effects on the
 #'   # contemporaneous partial correlations
@@ -600,7 +600,7 @@ mlvar_simulate <- function(
   beta <- matrix(population$beta_fixed, nnode, nnode)
 
   # Calculate the population contemporaneous partial-correlation network.
-  fixed_pcc <- inv_to_net(kappa)
+  pcc_fixed <- inv_to_net(kappa)
 
   # Calculate the between-person partial-correlation network from random-intercept covariances.
   omega_mu <- population$omega[seq_len(nnode), seq_len(nnode), drop = FALSE]
@@ -621,13 +621,13 @@ mlvar_simulate <- function(
   # Store population networks in additional formats for convenient access.
   population_networks <- list(
     # Population precision matrix of the contemporaneous innovations.
-    fixed_kappa = kappa,
+    kappa_fixed = kappa,
     # Population contemporaneous partial-correlation network.
-    fixed_pcc = fixed_pcc,
+    pcc_fixed = pcc_fixed,
     # Population temporal network with unstandardized VAR coefficients.
-    fixed_beta = beta,
+    beta_fixed = beta,
     # Population temporal network as partial directed correlations.
-    fixed_pdc = calculate_pdc(beta, population$theta_fixed, kappa),
+    pdc_fixed = calculate_pdc(beta, population$theta_fixed, kappa),
     # Population between-person partial-correlation network.
     between = between
   )
@@ -650,7 +650,7 @@ mlvar_simulate <- function(
           pcor_p <- inv_to_net(solve(matrix(contemporaneous_subjects$theta[, , p], nnode, nnode)))
           1 - network_density(pcor_p, tol = sqrt(.Machine$double.eps))
         }, numeric(1)))
-      } else {1 - network_density(fixed_pcc, tol = sqrt(.Machine$double.eps))},
+      } else {1 - network_density(pcc_fixed, tol = sqrt(.Machine$double.eps))},
       between = 1 - network_density(between, tol = sqrt(.Machine$double.eps)),
       random_effect_correlations = 1 - network_density(random_beta_cor,
                                                        tol = sqrt(.Machine$double.eps))
