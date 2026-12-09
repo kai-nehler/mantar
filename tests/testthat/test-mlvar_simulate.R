@@ -4,7 +4,7 @@ setup_args <- function(nnode = 3, contemporaneous = "fixed", ...) {
     nnode = nnode,
     n_temporal = nnode^2,
     n_random_effects = nnode + nnode^2,
-    random_intercept_sd_range = c(1, 1),
+    mu_re_sd_range = c(1, 1),
     temporal_beta_re_sd_range = c(0.1, 0.5),
     between_sparsity = 0.5,
     temporal_re_correlation_sparsity = 0.5,
@@ -12,7 +12,7 @@ setup_args <- function(nnode = 3, contemporaneous = "fixed", ...) {
     contemporaneous = contemporaneous,
     contemporaneous_sparsity = 0.5,
     contemporaneous_pcor_re_sd_range = c(0.05, 0.05),
-    fixed_mean_sd = 1,
+    mu_fixed_sd = 1,
     temporal_sparsity = 0.5,
     temporal_prop_positive = 0.8
   )
@@ -29,11 +29,12 @@ test_that("mlvar_simulate() returns data in long format with the expected struct
     temporal_beta_re_sd_range = c(0.05, 0.1)
   )
 
-  expect_s3_class(sim, "mlGVARsim")
+  expect_type(sim, "list")
   expect_equal(nrow(sim$data), 5 * 20)
   expect_named(sim$data, c("V1", "V2", "V3", "beep", "ID"))
   expect_equal(sim$vars, c("V1", "V2", "V3"))
   expect_equal(sim$idvar, "ID")
+  expect_equal(sim$beepvar, "beep")
   expect_true(all(is.finite(as.matrix(sim$data[, sim$vars]))))
   expect_equal(as.vector(table(sim$data$ID)), rep(20, 5))
 })
@@ -57,9 +58,9 @@ test_that("mlvar_simulate() returns only the generating parameters with only_net
 
   expect_null(sim$data)
   expect_true(all(c("fixed_kappa", "fixed_pcc", "fixed_beta", "fixed_pdc",
-                    "between", "model_parameters") %in% names(sim)))
-  expect_length(sim$model_parameters$beta$subject, 5)
-  expect_equal(dim(sim$model_parameters$beta$mean), c(3, 3, 1))
+                    "between", "model") %in% names(sim)))
+  expect_length(sim$model$Beta$subject, 5)
+  expect_equal(dim(sim$model$Beta$mean), c(3, 3, 1))
 })
 
 test_that("generated population temporal matrices are stationary", {
@@ -87,17 +88,17 @@ test_that("mlvar_simulate() uses a supplied beta_fixed", {
   )
 
   expect_equal(sim$fixed_beta, beta)
-  expect_true(is.na(sim$model_parameters$generation_info$requested_sparsity$temporal))
+  expect_true(is.na(sim$model$generation_info$requested_sparsity$temporal))
 })
 
 test_that("mlvar_simulate() stores contemporaneous regression parameters for orthogonal_re", {
   set.seed(1901)
   sim <- mlvar_simulate(
     nperson = 5, nnode = 3, contemporaneous = "orthogonal_re",
-    only_nets = TRUE, temporal_beta_re_sd_range = c(0.05, 0.1)
+    only_nets = TRUE, temporal_beta_re_sd_range = c(0.02, 0.03)
   )
 
-  gamma <- sim$model_parameters$gamma_theta
+  gamma <- sim$model$Gamma_Theta
   expect_equal(dim(gamma$mean), c(3, 3))
   expect_equal(diag(gamma$mean), rep(0, 3))
   expect_length(gamma$subject, 5)
@@ -107,7 +108,7 @@ test_that("mlvar_simulate() stores contemporaneous regression parameters for ort
     nperson = 5, nnode = 3, contemporaneous = "fixed",
     only_nets = TRUE, temporal_beta_re_sd_range = c(0.05, 0.1)
   )
-  expect_null(sim_fixed$model_parameters$gamma_theta)
+  expect_null(sim_fixed$model$Gamma_Theta)
 })
 
 test_that("mlvar_simulate() reports generation information", {
@@ -117,7 +118,7 @@ test_that("mlvar_simulate() reports generation information", {
     temporal_beta_re_sd_range = c(0.05, 0.1)
   )
 
-  info <- sim$model_parameters$generation_info
+  info <- sim$model$generation_info
   expect_named(info, c("requested_sparsity", "realized_sparsity",
                        "random_effect_sd", "shrinkage"))
   expect_equal(info$requested_sparsity$temporal, 0.5)
@@ -133,7 +134,7 @@ test_that("mlvar_simulate() uses population parameters for a single person", {
     fixed = TRUE
   )
 
-  expect_s3_class(sim, "GVARsim")
+  expect_type(sim, "list")
   expect_null(sim$between)
   expect_false("ID" %in% names(sim$data))
 })
@@ -143,7 +144,7 @@ test_that("mlvar_simulate() warns about ignored arguments", {
   expect_warning(
     mlvar_simulate(nnode = 2, only_nets = TRUE, contemporaneous = "fixed",
                    contemporaneous_pcor_re_sd_range = c(0.1, 0.1),
-                   temporal_beta_re_sd_range = c(0.05, 0.06)),
+                   temporal_beta_re_sd_range = c(0.03, 0.04)),
     "contemporaneous_pcor_re_sd_range is ignored when contemporaneous = 'fixed'.",
     fixed = TRUE
   )
@@ -158,7 +159,7 @@ test_that("mlvar_simulate() warns when temporal random-effect SDs are shrunk", {
     "Temporal random-effect SDs were shrunk",
     fixed = TRUE
   )
-  expect_gt(sim$model_parameters$generation_info$shrinkage$n_temporal_shrink, 0)
+  expect_gt(sim$model$generation_info$shrinkage$n_temporal_shrink, 0)
 })
 
 test_that("errors in mlvar_simulate() work", {
@@ -233,7 +234,7 @@ test_that("setup_population() uses supplied population matrices", {
   between <- matrix(c(2, 0.5, 0, 0.5, 1, 0, 0, 0, 1), 3, 3)
 
   set.seed(1901)
-  pop <- do.call(setup_population, setup_args(beta_fixed = beta, between_cov = between))
+  pop <- do.call(setup_population, setup_args(beta_fixed = beta, omega_mu_fixed = between))
 
   expect_equal(pop$beta_fixed, as.vector(beta))
   expect_equal(pop$omega[1:3, 1:3], between)

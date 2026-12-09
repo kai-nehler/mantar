@@ -59,7 +59,10 @@ from \code{data}. Cannot be combined with \code{ordered = TRUE}.}
 }}
 
 \item{nimp}{Number of imputations to be used when
-\code{missing_handling = "stacked-mi"}. Defaults to \code{20}.}
+\code{missing_handling = "stacked-mi"}. \code{nimp = 1} is allowed, e.g., for quick
+test runs, but not recommended for substantive analyses, as it amounts to
+single imputation and underestimates the uncertainty due to missing data.
+Defaults to \code{20}.}
 
 \item{imp_method}{Optional character vector specifying the imputation method
 for each variable when \code{missing_handling = "stacked-mi"}. Default is \code{NULL},

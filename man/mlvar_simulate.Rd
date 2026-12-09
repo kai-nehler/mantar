@@ -10,7 +10,7 @@ mlvar_simulate(
   nnode = 3,
   lag = 1,
   temporal_sparsity = 0.5,
-  temporal_prop_positive = 0.8,
+  temporal_prop_positive = 0.7,
   beta_fixed = NULL,
   temporal_beta_re_sd_range = c(0.1, 0.2),
   temporal_re_correlation_sparsity = 0.5,
@@ -20,9 +20,9 @@ mlvar_simulate(
   theta_fixed = NULL,
   contemporaneous_pcor_re_sd_range = c(0.05, 0.1),
   between_sparsity = 0.5,
-  fixed_mean_sd = 1,
-  random_intercept_sd_range = c(1, 1),
-  between_cov = NULL,
+  mu_fixed_sd = 1,
+  mu_re_sd_range = c(1, 1),
+  omega_mu_fixed = NULL,
   shrink_temporal_re_factor = 0.9,
   shrink_contemporaneous_re_factor = 0.9,
   shrink_temporal_fixed = FALSE,
@@ -48,7 +48,7 @@ coefficients set exactly to zero, including autoregressive coefficients.
 Defaults to \code{0.5}.}
 
 \item{temporal_prop_positive}{Probability that a nonzero population temporal
-coefficient is positive. Defaults to \code{0.8}.}
+coefficient is positive. Defaults to \code{0.7}.}
 
 \item{beta_fixed}{Optional stationary \code{nnode} x \code{nnode} matrix of
 population temporal VAR(1) coefficients (rows = outcomes, columns =
@@ -97,17 +97,17 @@ results in a warning. Defaults to \code{c(0.05, 0.1)}.}
 partial-correlation network of the person-specific node means.
 Defaults to \code{0.5}.}
 
-\item{fixed_mean_sd}{SD of the normal distribution with mean 0 from which
+\item{mu_fixed_sd}{SD of the normal distribution with mean 0 from which
 the population node means are drawn. Defaults to \code{1}.}
 
-\item{random_intercept_sd_range}{Lower and upper bounds of the uniform
+\item{mu_re_sd_range}{Lower and upper bounds of the uniform
 distribution from which the random-effect SDs of the person-specific node
 means are drawn. Defaults to \code{c(1, 1)}.}
 
-\item{between_cov}{Optional positive-definite \code{nnode} x \code{nnode}
+\item{omega_mu_fixed}{Optional positive-definite \code{nnode} x \code{nnode}
 covariance matrix of the random intercepts. If supplied, its diagonal
 fixes the random-intercept variances; \code{between_sparsity} and
-\code{random_intercept_sd_range} are ignored with a message. Defaults to
+\code{mu_re_sd_range} are ignored with a message. Defaults to
 \code{NULL}.}
 
 \item{shrink_temporal_re_factor}{Factor by which the temporal random-effect
@@ -136,9 +136,8 @@ parameters are generated and no time series are simulated.
 Defaults to \code{FALSE}.}
 }
 \value{
-For \code{nperson > 1}, an object of class \code{mlGVARsim}, which follows the
-structure of the output of \code{modnets::mlGVARsim()}. It is a list with the
-following elements:
+A list whose structure is oriented at the output of
+\code{modnets::mlGVARsim()}, with the following elements:
 \describe{
 \item{\code{data}}{Data frame in long format with the nodes \code{V1}, \code{V2}, ...,
 the observation index \code{beep}, and the person identifier \code{ID}.}
@@ -152,22 +151,23 @@ predictors, columns = outcomes).}
 \item{\code{between}}{Population between-person partial-correlation network.}
 \item{\code{vars}}{Names of the nodes.}
 \item{\code{idvar}}{Name of the person identifier.}
+\item{\code{beepvar}}{Name of the observation index.}
 \item{\code{lag}}{Lag order.}
-\item{\code{model_parameters}}{List with the generating parameters. \code{mu} and
-\code{beta} contain the population values (\code{mean}), the between-person SDs
+\item{\code{model}}{List with the generating parameters, named as in the
+\code{results} element of \code{mlVAR::mlVAR()} and \code{\link[=mlvar_mi]{mlvar_mi()}}. \code{mu} and
+\code{Beta} contain the population values (\code{mean}), the between-person SDs
 (\code{SD}), and the person-specific values (\code{subject}) of the node means
-and temporal coefficients. \code{theta} (innovation covariances), \code{omega_mu}
-(random-intercept covariances), \code{omega} and \code{omega_cor} (joint covariance
+and temporal coefficients. \code{Theta} (innovation covariances), \code{Omega_mu}
+(random-intercept covariances), \code{Omega} and \code{Omega_cor} (joint covariance
 and correlation matrix of all random effects) additionally contain the
 corresponding correlation, precision, and partial-correlation matrices.
-For \code{contemporaneous = "orthogonal_re"}, \code{gamma_theta} contains the
+For \code{contemporaneous = "orthogonal_re"}, \code{Gamma_Theta} contains the
 contemporaneous nodewise regression coefficients. \code{generation_info}
 reports the requested and realized sparsities, the final random-effect
 SDs after possible shrinking, and the number of shrinking steps.}
 }
-For \code{nperson = 1}, \code{between} is not included, the object has class
-\code{GVARsim}, and \code{data} contains no \code{ID} column. With \code{only_nets = TRUE}, a
-list without \code{data} and without a class attribute is returned.
+For \code{nperson = 1}, \code{between} is not included and \code{data} contains no \code{ID}
+column. With \code{only_nets = TRUE}, \code{data} is not included.
 }
 \description{
 Simulates continuous multivariate time series for one or more persons
@@ -220,7 +220,7 @@ Because only stationary (and, for \code{"orthogonal_re"}, positive-definite)
 person-specific draws are accepted, the realized random-effect
 distributions are truncated. The reported random-effect SDs are those
 of the untruncated normal distributions; see
-\code{generation_info$shrinkage} for how often draws were rejected.
+\code{model$generation_info$shrinkage} for how often draws were rejected.
 
 Each time series starts at the person's node means. The first 100
 observations are discarded as burn-in, leaving \code{nbeep} observations
@@ -242,7 +242,7 @@ if (requireNamespace("mvtnorm", quietly = TRUE)) {
   nets <- mlvar_simulate(nperson = 20, nnode = 3,
                          contemporaneous = "orthogonal_re",
                          only_nets = TRUE)
-  nets$model_parameters$generation_info$realized_sparsity
+  nets$model$generation_info$realized_sparsity
 }
 
 }

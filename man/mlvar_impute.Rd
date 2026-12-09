@@ -36,7 +36,10 @@ consecutive occasions for the lag-1 effects.}
 variables. They must be numeric or ordered factors and are treated as
 continuous.}
 
-\item{nimp}{Number of imputations. Defaults to \code{20}.}
+\item{nimp}{Number of imputations. \code{nimp = 1} is allowed, e.g., for quick
+test runs, but not recommended for substantive analyses, as it amounts to
+single imputation and underestimates the uncertainty due to missing data.
+Defaults to \code{20}.}
 
 \item{maxit}{Number of iterations of \code{mice::mice()}. Defaults to \code{20}.}
 

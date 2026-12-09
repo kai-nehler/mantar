@@ -19,7 +19,7 @@
 #'   coefficients set exactly to zero, including autoregressive coefficients.
 #'   Defaults to `0.5`.
 #' @param temporal_prop_positive Probability that a nonzero population temporal
-#'   coefficient is positive. Defaults to `0.8`.
+#'   coefficient is positive. Defaults to `0.7`.
 #' @param beta_fixed Optional stationary `nnode` x `nnode` matrix of
 #'   population temporal VAR(1) coefficients (rows = outcomes, columns =
 #'   lagged predictors). If `NULL` (default), the matrix is generated.
@@ -58,15 +58,15 @@
 #' @param between_sparsity Proportion of zero edges in the between-person
 #'   partial-correlation network of the person-specific node means.
 #'   Defaults to `0.5`.
-#' @param fixed_mean_sd SD of the normal distribution with mean 0 from which
+#' @param mu_fixed_sd SD of the normal distribution with mean 0 from which
 #'   the population node means are drawn. Defaults to `1`.
-#' @param random_intercept_sd_range Lower and upper bounds of the uniform
+#' @param mu_re_sd_range Lower and upper bounds of the uniform
 #'   distribution from which the random-effect SDs of the person-specific node
 #'   means are drawn. Defaults to `c(1, 1)`.
-#' @param between_cov Optional positive-definite `nnode` x `nnode`
+#' @param omega_mu_fixed Optional positive-definite `nnode` x `nnode`
 #'   covariance matrix of the random intercepts. If supplied, its diagonal
 #'   fixes the random-intercept variances; `between_sparsity` and
-#'   `random_intercept_sd_range` are ignored with a message. Defaults to
+#'   `mu_re_sd_range` are ignored with a message. Defaults to
 #'   `NULL`.
 #' @param shrink_temporal_re_factor Factor by which the temporal random-effect
 #'   SDs are multiplied after a person-specific temporal matrix was
@@ -88,9 +88,8 @@
 #'   parameters are generated and no time series are simulated.
 #'   Defaults to `FALSE`.
 #'
-#' @returns For `nperson > 1`, an object of class `mlGVARsim`, which follows the
-#' structure of the output of `modnets::mlGVARsim()`. It is a list with the
-#' following elements:
+#' @returns A list whose structure is oriented at the output of
+#' `modnets::mlGVARsim()`, with the following elements:
 #' \describe{
 #'   \item{`data`}{Data frame in long format with the nodes `V1`, `V2`, ...,
 #'   the observation index `beep`, and the person identifier `ID`.}
@@ -104,22 +103,23 @@
 #'   \item{`between`}{Population between-person partial-correlation network.}
 #'   \item{`vars`}{Names of the nodes.}
 #'   \item{`idvar`}{Name of the person identifier.}
+#'   \item{`beepvar`}{Name of the observation index.}
 #'   \item{`lag`}{Lag order.}
-#'   \item{`model_parameters`}{List with the generating parameters. `mu` and
-#'   `beta` contain the population values (`mean`), the between-person SDs
+#'   \item{`model`}{List with the generating parameters, named as in the
+#'   `results` element of `mlVAR::mlVAR()` and [mlvar_mi()]. `mu` and
+#'   `Beta` contain the population values (`mean`), the between-person SDs
 #'   (`SD`), and the person-specific values (`subject`) of the node means
-#'   and temporal coefficients. `theta` (innovation covariances), `omega_mu`
-#'   (random-intercept covariances), `omega` and `omega_cor` (joint covariance
+#'   and temporal coefficients. `Theta` (innovation covariances), `Omega_mu`
+#'   (random-intercept covariances), `Omega` and `Omega_cor` (joint covariance
 #'   and correlation matrix of all random effects) additionally contain the
 #'   corresponding correlation, precision, and partial-correlation matrices.
-#'   For `contemporaneous = "orthogonal_re"`, `gamma_theta` contains the
+#'   For `contemporaneous = "orthogonal_re"`, `Gamma_Theta` contains the
 #'   contemporaneous nodewise regression coefficients. `generation_info`
 #'   reports the requested and realized sparsities, the final random-effect
 #'   SDs after possible shrinking, and the number of shrinking steps.}
 #' }
-#' For `nperson = 1`, `between` is not included, the object has class
-#' `GVARsim`, and `data` contains no `ID` column. With `only_nets = TRUE`, a
-#' list without `data` and without a class attribute is returned.
+#' For `nperson = 1`, `between` is not included and `data` contains no `ID`
+#' column. With `only_nets = TRUE`, `data` is not included.
 #'
 #' @details
 #' Compared with `modnets::mlGVARsim()`, this function omits moderation
@@ -165,7 +165,7 @@
 #' person-specific draws are accepted, the realized random-effect
 #' distributions are truncated. The reported random-effect SDs are those
 #' of the untruncated normal distributions; see
-#' `generation_info$shrinkage` for how often draws were rejected.
+#' `model$generation_info$shrinkage` for how often draws were rejected.
 #'
 #' Each time series starts at the person's node means. The first 100
 #' observations are discarded as burn-in, leaving `nbeep` observations
@@ -187,7 +187,7 @@
 #'   nets <- mlvar_simulate(nperson = 20, nnode = 3,
 #'                          contemporaneous = "orthogonal_re",
 #'                          only_nets = TRUE)
-#'   nets$model_parameters$generation_info$realized_sparsity
+#'   nets$model$generation_info$realized_sparsity
 #' }
 #'
 #' @export
@@ -196,7 +196,7 @@ mlvar_simulate <- function(
   nbeep = 50, nperson = 25, nnode = 3, lag = 1,
   # Temporal population network and its random effects
   temporal_sparsity = 0.5,
-  temporal_prop_positive = 0.8,
+  temporal_prop_positive = 0.7,
   beta_fixed = NULL,
   temporal_beta_re_sd_range = c(0.1, 0.2),
   temporal_re_correlation_sparsity = 0.5,
@@ -208,9 +208,9 @@ mlvar_simulate <- function(
   contemporaneous_pcor_re_sd_range = c(0.05, 0.1),
   # Between-person network and random intercepts
   between_sparsity = 0.5,
-  fixed_mean_sd = 1,
-  random_intercept_sd_range = c(1, 1),
-  between_cov = NULL,
+  mu_fixed_sd = 1,
+  mu_re_sd_range = c(1, 1),
+  omega_mu_fixed = NULL,
   # Shrinking controls
   shrink_temporal_re_factor = 0.9,
   shrink_contemporaneous_re_factor = 0.9,
@@ -259,10 +259,10 @@ mlvar_simulate <- function(
   # Between-person network and means
   checker(
     nnode = nnode,
-    between_cov = between_cov,
+    omega_mu_fixed = omega_mu_fixed,
     between_sparsity = between_sparsity,
-    random_intercept_sd_range = random_intercept_sd_range,
-    fixed_mean_sd = fixed_mean_sd
+    mu_re_sd_range = mu_re_sd_range,
+    mu_fixed_sd = mu_fixed_sd
   )
 
   # Shrinkage
@@ -295,9 +295,9 @@ mlvar_simulate <- function(
             "are ignored; theta_var is set to diag(theta_fixed).")
     theta_var <- diag(theta_fixed)
   }
-  if (!is.null(between_cov)) {
-    message("between_cov supplied: between_sparsity and ",
-            "random_intercept_sd_range are ignored.")
+  if (!is.null(omega_mu_fixed)) {
+    message("omega_mu_fixed supplied: between_sparsity and ",
+            "mu_re_sd_range are ignored.")
   }
   # The edge-level partial-correlation SDs are used only by orthogonal_re.
   if (contemporaneous != "orthogonal_re" &&
@@ -312,7 +312,7 @@ mlvar_simulate <- function(
 
   # Record which matrices were explicitly supplied to distinguish given from generated sparsity.
   beta_fixed_input <- beta_fixed
-  between_cov_input <- between_cov
+  omega_mu_fixed_input <- omega_mu_fixed
   theta_fixed_input <- theta_fixed
 
   # Define all independently specified population parameters first:
@@ -323,7 +323,7 @@ mlvar_simulate <- function(
     nnode = nnode,
     n_temporal = n_temporal,
     n_random_effects = n_random_effects,
-    random_intercept_sd_range = random_intercept_sd_range,
+    mu_re_sd_range = mu_re_sd_range,
     temporal_beta_re_sd_range = temporal_beta_re_sd_range,
     between_sparsity = between_sparsity,
     temporal_re_correlation_sparsity = temporal_re_correlation_sparsity,
@@ -331,11 +331,11 @@ mlvar_simulate <- function(
     contemporaneous = contemporaneous,
     contemporaneous_sparsity = contemporaneous_sparsity,
     contemporaneous_pcor_re_sd_range = contemporaneous_pcor_re_sd_range,
-    fixed_mean_sd = fixed_mean_sd,
+    mu_fixed_sd = mu_fixed_sd,
     temporal_sparsity = temporal_sparsity,
     temporal_prop_positive = temporal_prop_positive,
     beta_fixed = beta_fixed,
-    between_cov = between_cov,
+    omega_mu_fixed = omega_mu_fixed,
     theta_fixed = theta_fixed
   )
 
@@ -492,8 +492,8 @@ mlvar_simulate <- function(
     population$omega <- diag(population$intercept_temporal_re_sd_current, n_random_effects, n_random_effects) %*%
       population$omega_cor %*%
       diag(population$intercept_temporal_re_sd_current, n_random_effects, n_random_effects)
-    if (!is.null(between_cov_input)) {
-      population$omega[seq_len(nnode), seq_len(nnode)] <- between_cov_input
+    if (!is.null(omega_mu_fixed_input)) {
+      population$omega[seq_len(nnode), seq_len(nnode)] <- omega_mu_fixed_input
     }
   }
 
@@ -504,7 +504,7 @@ mlvar_simulate <- function(
       "Temporal random-effect SDs were shrunk ", n_temporal_shrink,
       " times (total factor ", signif(total_factor, 3), ") to obtain ",
       "stationary individual networks. The realized SDs are smaller than ",
-      "requested; see model_parameters$generation_info$random_effect_sd. ",
+      "requested; see model$generation_info$random_effect_sd. ",
       "To avoid this, consider a smaller temporal_beta_re_sd_range.",
       call. = FALSE
     )
@@ -516,7 +516,7 @@ mlvar_simulate <- function(
       n_contemporaneous_shrink, " times (total factor ",
       signif(shrink_contemporaneous_re_factor^n_contemporaneous_shrink, 3),
       ") to obtain positive-definite individual networks. ",
-      "See model_parameters$generation_info$random_effect_sd.",
+      "See model$generation_info$random_effect_sd.",
       call. = FALSE
     )
   }
@@ -538,7 +538,7 @@ mlvar_simulate <- function(
   # Save the FINAL parameters actually used (possibly after
   # shrinking), plus the realized individual parameter draws. This allows
   # estimators to be compared against their generating values.
-  model_parameters <- list(
+  model <- list(
     # Person-specific node means (random intercepts).
     mu = make_parameter_output(
       mean = population$mu_fixed,
@@ -548,7 +548,7 @@ mlvar_simulate <- function(
       }) # Individual node means.
     ),
     # Temporal VAR(1) coefficients (autoregressive and cross-lagged effects).
-    beta = make_parameter_output(
+    Beta = make_parameter_output(
       # Population temporal coefficients.
       mean = array(population$beta_fixed, c(nnode, nnode, lag)),
       # Between-person SD of each coefficient.
@@ -560,24 +560,24 @@ mlvar_simulate <- function(
       })
     ),
     # Covariance matrix of the person-specific node means (random intercepts).
-    omega_mu = make_covariance_output(
+    Omega_mu = make_covariance_output(
       cov = make_parameter_output(
         mean = population$omega[seq_len(nnode), seq_len(nnode), drop = FALSE]
       )
     ),
     # Contemporaneous innovation covariance matrices.
-    theta = make_covariance_output(
+    Theta = make_covariance_output(
       cov = make_parameter_output(
         mean = population$theta_fixed,                                            # Population innovation covariance matrix.
         subject = lapply(seq_len(nperson), function(p) contemporaneous_subjects$theta[, , p])   # Individual innovation covariances.
       )
     ),
     # Joint covariance matrix of all random intercepts and temporal random slopes.
-    omega = make_covariance_output(
+    Omega = make_covariance_output(
       cov = make_parameter_output(mean = population$omega)
     ),
     # Joint correlation matrix of all random intercepts and temporal random slopes.
-    omega_cor = make_covariance_output(
+    Omega_cor = make_covariance_output(
       cov = make_parameter_output(mean = population$omega_cor)
     )
   )
@@ -587,7 +587,7 @@ mlvar_simulate <- function(
   # parameters. Other methods do not use this random-effects parameterization.
   if (contemporaneous == "orthogonal_re") {
 
-    model_parameters$gamma_theta <- make_parameter_output(
+    model$Gamma_Theta <- make_parameter_output(
       mean = contemporaneous_subjects$gamma_theta_fixed_true,     # Population contemporaneous regression coefficients.
       SD = contemporaneous_subjects$gamma_theta_sd_true,          # Between-person SD of each contemporaneous coefficient.
       subject = contemporaneous_subjects$gamma_theta_subject_true # Individual contemporaneous regression matrices.
@@ -633,12 +633,12 @@ mlvar_simulate <- function(
   )
 
   # Store requested sparsities, realized sparsities, final random-effect SDs, and shrinking counts.
-  model_parameters$generation_info <- list(
+  model$generation_info <- list(
     # Sparsity proportions specified as simulation arguments.
     requested_sparsity = list(
       temporal = if (is.null(beta_fixed_input)) temporal_sparsity else NA_real_,
       contemporaneous = if (is.null(theta_fixed_input)) contemporaneous_sparsity else NA_real_,
-      between = if (is.null(between_cov_input)) between_sparsity else NA_real_,
+      between = if (is.null(omega_mu_fixed_input)) between_sparsity else NA_real_,
       random_effect_correlations = temporal_re_correlation_sparsity
     ),
     # Proportions of zero coefficients or correlations in the generated population matrices.
@@ -657,7 +657,7 @@ mlvar_simulate <- function(
     ),
     # Final population SDs controlling between-person variability in model parameters.
     random_effect_sd = list(
-      means = population$intercept_temporal_re_sd_current[seq_len(nnode)],
+      mu = population$intercept_temporal_re_sd_current[seq_len(nnode)],
       temporal = array(
         population$intercept_temporal_re_sd_current[nnode + seq_len(n_temporal)],
         c(nnode, nnode, lag)
@@ -676,8 +676,9 @@ mlvar_simulate <- function(
     list(
       vars = paste0("V", seq_len(nnode)),
       idvar = "ID",
+      beepvar = "beep",
       lag = lag,
-      model_parameters = model_parameters
+      model = model
     )
   )
 
@@ -694,15 +695,10 @@ mlvar_simulate <- function(
     simulation_output
   )
 
-  # Match the output format of modnets for a single person.
+  # As in modnets, a single person has no ID column and no between-person network.
   if (nperson == 1L) {
     simulation_output$data <- simulation_output$data[, -ncol(simulation_output$data), drop = FALSE]
     simulation_output$between <- NULL
-    attr(simulation_output, "GVARsim") <- TRUE
-    class(simulation_output) <- c("list", "GVARsim")
-  } else {
-    class(simulation_output) <- "mlGVARsim"
-    attr(simulation_output, "mlGVARsim") <- "mlGVARsim"
   }
 
   # Return results
@@ -722,7 +718,7 @@ mlvar_simulate <- function(
 #' @param nnode Number of nodes.
 #' @param n_temporal Number of temporal coefficients (`nnode^2`).
 #' @param n_random_effects Number of random effects (`nnode + n_temporal`).
-#' @param random_intercept_sd_range,temporal_beta_re_sd_range,between_sparsity,temporal_re_correlation_sparsity,theta_var,contemporaneous,contemporaneous_sparsity,contemporaneous_pcor_re_sd_range,fixed_mean_sd,temporal_sparsity,temporal_prop_positive,beta_fixed,between_cov,theta_fixed
+#' @param mu_re_sd_range,temporal_beta_re_sd_range,between_sparsity,temporal_re_correlation_sparsity,theta_var,contemporaneous,contemporaneous_sparsity,contemporaneous_pcor_re_sd_range,mu_fixed_sd,temporal_sparsity,temporal_prop_positive,beta_fixed,omega_mu_fixed,theta_fixed
 #'   See [mlvar_simulate()].
 #'
 #' @returns A list with the population parameters:
@@ -749,18 +745,18 @@ mlvar_simulate <- function(
 #' @noRd
 setup_population <- function(
     nnode, n_temporal, n_random_effects,
-    random_intercept_sd_range, temporal_beta_re_sd_range,
+    mu_re_sd_range, temporal_beta_re_sd_range,
     between_sparsity, temporal_re_correlation_sparsity,
     theta_var, contemporaneous, contemporaneous_sparsity,
     contemporaneous_pcor_re_sd_range,
-    fixed_mean_sd, temporal_sparsity, temporal_prop_positive,
-    beta_fixed = NULL, between_cov = NULL, theta_fixed = NULL) {
+    mu_fixed_sd, temporal_sparsity, temporal_prop_positive,
+    beta_fixed = NULL, omega_mu_fixed = NULL, theta_fixed = NULL) {
 
   # Random-intercept correlations define the between-person network.
-  if (is.null(between_cov)) {
+  if (is.null(omega_mu_fixed)) {
     omega_mu_cor <- generate_sparse_ggm_cor(nnode, between_sparsity)
   } else {
-    omega_mu_cor <- stats::cov2cor(between_cov)
+    omega_mu_cor <- stats::cov2cor(omega_mu_fixed)
   }
 
   # Generate correlations among temporal random slopes.
@@ -776,21 +772,21 @@ setup_population <- function(
 
   # Draw all random-effect SDs together when both sets are generated.
   # A supplied between-person covariance determines the intercept SDs.
-  if (is.null(between_cov)) {
+  if (is.null(omega_mu_fixed)) {
     intercept_temporal_re_sd_initial <- stats::runif(
       n_random_effects,
       min = c(
-        rep(random_intercept_sd_range[1], nnode),
+        rep(mu_re_sd_range[1], nnode),
         rep(temporal_beta_re_sd_range[1], n_temporal)
       ),
       max = c(
-        rep(random_intercept_sd_range[2], nnode),
+        rep(mu_re_sd_range[2], nnode),
         rep(temporal_beta_re_sd_range[2], n_temporal)
       )
     )
   } else {
     intercept_temporal_re_sd_initial <- c(
-      sqrt(diag(between_cov)),
+      sqrt(diag(omega_mu_fixed)),
       stats::runif(
         n_temporal,
         min = temporal_beta_re_sd_range[1],
@@ -803,8 +799,8 @@ setup_population <- function(
   intercept_temporal_re_sd_current <- intercept_temporal_re_sd_initial
   omega <- cor_to_cov(omega_cor, intercept_temporal_re_sd_current)
 
-  if (!is.null(between_cov)) {
-    omega[seq_len(nnode), seq_len(nnode)] <- between_cov
+  if (!is.null(omega_mu_fixed)) {
+    omega[seq_len(nnode), seq_len(nnode)] <- omega_mu_fixed
   }
 
   # For random_ggm, theta_fixed is obtained later by averaging the
@@ -856,7 +852,7 @@ setup_population <- function(
   }
 
   # Draw one population mean per node before generating temporal coefficients.
-  mu_fixed <- stats::rnorm(nnode, mean = 0, sd = fixed_mean_sd)
+  mu_fixed <- stats::rnorm(nnode, mean = 0, sd = mu_fixed_sd)
 
   # Later simulation steps use the temporal coefficients as a vector.
   if (!is.null(beta_fixed)) {

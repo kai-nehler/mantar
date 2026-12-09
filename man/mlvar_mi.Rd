@@ -47,7 +47,8 @@ consecutive occasions for the lag-1 effects.}
 variables. They must be numeric or ordered factors and are treated as
 continuous.}
 
-\item{nimp}{Number of imputations. Defaults to \code{20}.}
+\item{nimp}{Number of imputations. Must be at least 2, as the results are
+pooled with Rubin's rules. Defaults to \code{20}.}
 
 \item{maxit}{Number of iterations of \code{mice::mice()}. Defaults to \code{20}.}
 
@@ -138,7 +139,7 @@ effects), \code{Gamma_Omega_mu} and \code{Omega_mu} (between-person network),
 \code{Theta} (contemporaneous network), and, if the contemporaneous network
 is estimated with random effects, \code{Gamma_Theta}. Pooled fixed effects
 contain the estimate (\code{mean}), \code{SE}, \code{lower}, \code{upper}, and \code{P}, and the
-additional element \code{imp_infos_table} with the pooling details of each
+additional element \code{pooling_info} with the pooling details of each
 parameter.}
 \item{\code{output_scale}}{Scale of the results.}
 \item{\code{scaled_fits}}{Logical; whether the variables were standardized in

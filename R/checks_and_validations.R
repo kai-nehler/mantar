@@ -284,21 +284,21 @@ checker <- function(called_from = NULL, ...) {
   }
 
   # mlvar_simulate(): between-person network and node means
-  if ("between_cov" %in% names(args)) {
+  if ("omega_mu_fixed" %in% names(args)) {
     validate_population_matrix(
-      args$between_cov, "between_cov", args$nnode, positive_definite = TRUE
+      args$omega_mu_fixed, "omega_mu_fixed", args$nnode, positive_definite = TRUE
     )
 
-    if (is.null(args$between_cov)) {
+    if (is.null(args$omega_mu_fixed)) {
       validate_proportion(args$between_sparsity, "between_sparsity")
-      validate_sd_range(args$random_intercept_sd_range, "random_intercept_sd_range")
+      validate_sd_range(args$mu_re_sd_range, "mu_re_sd_range")
     }
   }
 
-  if ("fixed_mean_sd" %in% names(args)) {
-    if (!is.numeric(args$fixed_mean_sd) || length(args$fixed_mean_sd) != 1L ||
-        !is.finite(args$fixed_mean_sd) || args$fixed_mean_sd < 0) {
-      stop("fixed_mean_sd must be one finite, non-negative number.")
+  if ("mu_fixed_sd" %in% names(args)) {
+    if (!is.numeric(args$mu_fixed_sd) || length(args$mu_fixed_sd) != 1L ||
+        !is.finite(args$mu_fixed_sd) || args$mu_fixed_sd < 0) {
+      stop("mu_fixed_sd must be one finite, non-negative number.")
     }
   }
 

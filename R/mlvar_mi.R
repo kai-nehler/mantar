@@ -16,7 +16,8 @@
 #' @param network_vars Character vector with the names of the network
 #'   variables. They must be numeric or ordered factors and are treated as
 #'   continuous.
-#' @param nimp Number of imputations. Defaults to `20`.
+#' @param nimp Number of imputations. Must be at least 2, as the results are
+#'   pooled with Rubin's rules. Defaults to `20`.
 #' @param maxit Number of iterations of `mice::mice()`. Defaults to `20`.
 #' @param imp_format Character string specifying the imputation approach.
 #'   One of `"long"` (default) or `"wide"`. See Details.
@@ -87,7 +88,7 @@
 #'   `Theta` (contemporaneous network), and, if the contemporaneous network
 #'   is estimated with random effects, `Gamma_Theta`. Pooled fixed effects
 #'   contain the estimate (`mean`), `SE`, `lower`, `upper`, and `P`, and the
-#'   additional element `imp_infos_table` with the pooling details of each
+#'   additional element `pooling_info` with the pooling details of each
 #'   parameter.}
 #'   \item{`output_scale`}{Scale of the results.}
 #'   \item{`scaled_fits`}{Logical; whether the variables were standardized in
@@ -197,13 +198,16 @@ mlvar_mi <- function(
   contemporaneous <- match.arg(tolower(contemporaneous),
                                choices = c("default", "correlated", "orthogonal", "fixed", "unique"))
 
-  checker(conf_level = conf_level,
+  checker(nimp = nimp,
+          conf_level = conf_level,
           dfcom = dfcom,
           keep_imputations = keep_imputations,
           keep_fits = keep_fits)
+  if (nimp < 2) {
+    stop("'nimp' must be at least 2 for pooling.", call. = FALSE)
+  }
 
-  # Step 1: impute, step 2: fit mlVAR to each imputed data set,
-  # step 3: pool the results.
+  # Step 1: Impute.
   imputations <- mlvar_impute(
     data = data,
     idvar = idvar,
@@ -221,6 +225,7 @@ mlvar_mi <- function(
     mice_args = mice_args
   )
 
+  # Step 2: Fit mlVAR to each imputed data set.
   fits <- mlvar_fits(
     imputations = imputations,
     idvar = idvar,
@@ -234,6 +239,7 @@ mlvar_mi <- function(
     scale = scale
   )
 
+  # Step 3: Pool the results.
   pooled <- mlvar_pool(
     fits = fits,
     conf_level = conf_level,
@@ -268,6 +274,10 @@ mlvar_mi <- function(
 #' [mlvar_mi()]; see its Details for the imputation approaches.
 #'
 #' @inheritParams mlvar_mi
+#' @param nimp Number of imputations. `nimp = 1` is allowed, e.g., for quick
+#' test runs, but not recommended for substantive analyses, as it amounts to
+#' single imputation and underestimates the uncertainty due to missing data.
+#' Defaults to `20`.
 #'
 #' @returns A list with the elements:
 #' \describe{

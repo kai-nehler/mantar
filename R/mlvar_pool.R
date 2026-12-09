@@ -102,7 +102,7 @@ mlvar_pool <- function(fits,
 
   # Average the random-intercept variances and return them as SDs.
   mu_pooled$SD <- sqrt(pool_mean(lapply(mu, function(x) x$SD^2)))
-  mu_pooled$imp_infos_table <- mu_table
+  mu_pooled$pooling_info <- mu_table
 
   gamma_omega <- Map(function(fit, k) {
     rescale_mlvar_entry(fit$results$Gamma_Omega_mu, k)
@@ -151,7 +151,7 @@ mlvar_pool <- function(fits,
     })
   }
 
-  beta_pooled$imp_infos_table <- beta_table
+  beta_pooled$pooling_info <- beta_table
 
   results <- list(
     mu = mu_pooled,
@@ -418,7 +418,7 @@ na_mlvar_network <- function(template) {
 #' @param conf_level,dfcom See [mlvar_mi()].
 #'
 #' @returns The entry of the first imputation with pooled off-diagonal
-#' values and the additional element `imp_infos_table`.
+#' values and the additional element `pooling_info`.
 #' @noRd
 pool_mlvar_gamma <- function(gamma, conf_level, dfcom) {
   template <- gamma[[1]]
@@ -443,7 +443,7 @@ pool_mlvar_gamma <- function(gamma, conf_level, dfcom) {
     index = off_diag
   )
 
-  pooled$imp_infos_table <- gamma_table
+  pooled$pooling_info <- gamma_table
   pooled
 }
 

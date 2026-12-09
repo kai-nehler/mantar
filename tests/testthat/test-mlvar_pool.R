@@ -30,7 +30,7 @@ test_that("mlvar_pool() gives the same raw-scale results for scaled and unscaled
   sim <- mlvar_simulate(
     nbeep = 30, nperson = 20, nnode = 2,
     contemporaneous = "orthogonal_re",
-    temporal_beta_re_sd_range = c(0.02, 0.03),
+    temporal_beta_re_sd_range = c(0.01, 0.02),
     contemporaneous_pcor_re_sd_range = c(0.05, 0.05),
   )
   # Two "imputed" datasets that differ slightly
@@ -241,7 +241,7 @@ test_that("pool_mlvar_gamma() pools only the off-diagonal coefficients", {
 
   expect_equal(res$mean[1, 2], 0.3)
   expect_equal(unname(diag(res$mean)), c(0, 0))
-  expect_equal(res$imp_infos_table$term, c("b:a", "a:b"))
+  expect_equal(res$pooling_info$term, c("b:a", "a:b"))
 })
 
 
