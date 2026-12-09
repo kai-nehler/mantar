@@ -141,12 +141,12 @@ A list whose structure is oriented at the output of
 \describe{
 \item{\code{data}}{Data frame in long format with the nodes \code{V1}, \code{V2}, ...,
 the observation index \code{beep}, and the person identifier \code{ID}.}
-\item{\code{fixed_kappa}}{Population precision matrix of the innovations.}
-\item{\code{fixed_pcc}}{Population contemporaneous partial-correlation network.}
-\item{\code{fixed_beta}}{Population temporal coefficients (rows = outcomes,
+\item{\code{kappa_fixed}}{Population precision matrix of the innovations.}
+\item{\code{pcc_fixed}}{Population contemporaneous partial-correlation network.}
+\item{\code{beta_fixed}}{Population temporal coefficients (rows = outcomes,
 columns = lagged predictors).}
-\item{\code{fixed_pdc}}{Population temporal network as partial directed
-correlations. Transposed relative to \code{fixed_beta} (rows = lagged
+\item{\code{pdc_fixed}}{Population temporal network as partial directed
+correlations. Transposed relative to \code{beta_fixed} (rows = lagged
 predictors, columns = outcomes).}
 \item{\code{between}}{Population between-person partial-correlation network.}
 \item{\code{vars}}{Names of the nodes.}
@@ -234,8 +234,8 @@ if (requireNamespace("mvtnorm", quietly = TRUE)) {
   head(sim$data)
 
   # Population temporal and contemporaneous networks
-  sim$fixed_beta
-  sim$fixed_pcc
+  sim$beta_fixed
+  sim$pcc_fixed
 
   # Generate only the parameters, with random effects on the
   # contemporaneous partial correlations
