@@ -30,8 +30,8 @@ test_that("mlvar_pool() gives the same raw-scale results for scaled and unscaled
   sim <- mlvar_simulate(
     nbeep = 30, nperson = 20, nnode = 2,
     contemporaneous = "orthogonal_re",
-    temporal_beta_re_sd_range = c(0.01, 0.02),
-    contemporaneous_pcor_re_sd_range = c(0.05, 0.05),
+    beta_re_sd_range = c(0.01, 0.02),
+    theta_pcor_re_sd_range = c(0.05, 0.05),
   )
   # Two "imputed" datasets that differ slightly
   data_2 <- sim$data

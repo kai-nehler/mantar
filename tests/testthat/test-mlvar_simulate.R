@@ -5,16 +5,16 @@ setup_args <- function(nnode = 3, contemporaneous = "fixed", ...) {
     n_temporal = nnode^2,
     n_random_effects = nnode + nnode^2,
     mu_re_sd_range = c(1, 1),
-    temporal_beta_re_sd_range = c(0.1, 0.5),
+    beta_re_sd_range = c(0.1, 0.5),
     between_sparsity = 0.5,
-    temporal_re_correlation_sparsity = 0.5,
-    theta_var = rep(1, nnode),
+    beta_re_cor_sparsity = 0.5,
+    theta_fixed_var = rep(1, nnode),
     contemporaneous = contemporaneous,
     contemporaneous_sparsity = 0.5,
-    contemporaneous_pcor_re_sd_range = c(0.05, 0.05),
+    theta_pcor_re_sd_range = c(0.05, 0.05),
     mu_fixed_sd = 1,
     temporal_sparsity = 0.5,
-    temporal_prop_positive = 0.8
+    temporal_prop_positive = 0.7
   )
   utils::modifyList(args, list(...))
 }
@@ -26,7 +26,7 @@ test_that("mlvar_simulate() returns data in long format with the expected struct
   set.seed(1901)
   sim <- mlvar_simulate(
     nbeep = 20, nperson = 5, nnode = 3,
-    temporal_beta_re_sd_range = c(0.05, 0.1)
+    beta_re_sd_range = c(0.05, 0.1)
   )
 
   expect_type(sim, "list")
@@ -43,7 +43,7 @@ test_that("mlvar_simulate() allows one nbeep value per person", {
   set.seed(1901)
   sim <- mlvar_simulate(
     nbeep = c(10, 12, 14), nperson = 3, nnode = 2,
-    temporal_beta_re_sd_range = c(0.05, 0.1)
+    beta_re_sd_range = c(0.05, 0.1)
   )
 
   expect_equal(as.vector(table(sim$data$ID)), c(10, 12, 14))
@@ -53,7 +53,7 @@ test_that("mlvar_simulate() returns only the generating parameters with only_net
   set.seed(1901)
   sim <- mlvar_simulate(
     nperson = 5, nnode = 3, only_nets = TRUE,
-    temporal_beta_re_sd_range = c(0.05, 0.1)
+    beta_re_sd_range = c(0.05, 0.1)
   )
 
   expect_null(sim$data)
@@ -67,7 +67,7 @@ test_that("generated population temporal matrices are stationary", {
   set.seed(1901)
   sim <- mlvar_simulate(
     nperson = 5, nnode = 4, only_nets = TRUE, temporal_sparsity = 0,
-    temporal_beta_re_sd_range = c(0.05, 0.1)
+    beta_re_sd_range = c(0.05, 0.1)
   )
 
   radius <- max(Mod(eigen(sim$beta_fixed, only.values = TRUE)$values))
@@ -81,7 +81,7 @@ test_that("mlvar_simulate() uses a supplied beta_fixed", {
   expect_message(
     sim <- mlvar_simulate(
       nperson = 5, nnode = 2, beta_fixed = beta, only_nets = TRUE,
-      temporal_beta_re_sd_range = c(0.05, 0.1)
+      beta_re_sd_range = c(0.05, 0.1)
     ),
     "beta_fixed supplied",
     fixed = TRUE
@@ -95,7 +95,7 @@ test_that("mlvar_simulate() stores contemporaneous regression parameters for ort
   set.seed(1901)
   sim <- mlvar_simulate(
     nperson = 5, nnode = 3, contemporaneous = "orthogonal_re",
-    only_nets = TRUE, temporal_beta_re_sd_range = c(0.02, 0.03)
+    only_nets = TRUE, beta_re_sd_range = c(0.02, 0.03)
   )
 
   gamma <- sim$model$Gamma_Theta
@@ -106,7 +106,7 @@ test_that("mlvar_simulate() stores contemporaneous regression parameters for ort
   set.seed(1901)
   sim_fixed <- mlvar_simulate(
     nperson = 5, nnode = 3, contemporaneous = "fixed",
-    only_nets = TRUE, temporal_beta_re_sd_range = c(0.05, 0.1)
+    only_nets = TRUE, beta_re_sd_range = c(0.05, 0.1)
   )
   expect_null(sim_fixed$model$Gamma_Theta)
 })
@@ -115,7 +115,7 @@ test_that("mlvar_simulate() reports generation information", {
   set.seed(1901)
   sim <- mlvar_simulate(
     nperson = 5, nnode = 3, only_nets = TRUE,
-    temporal_beta_re_sd_range = c(0.05, 0.1)
+    beta_re_sd_range = c(0.05, 0.1)
   )
 
   info <- sim$model$generation_info
@@ -143,9 +143,9 @@ test_that("mlvar_simulate() warns about ignored arguments", {
   set.seed(1901)
   expect_warning(
     mlvar_simulate(nnode = 2, only_nets = TRUE, contemporaneous = "fixed",
-                   contemporaneous_pcor_re_sd_range = c(0.1, 0.1),
-                   temporal_beta_re_sd_range = c(0.03, 0.04)),
-    "contemporaneous_pcor_re_sd_range is ignored when contemporaneous = 'fixed'.",
+                   theta_pcor_re_sd_range = c(0.1, 0.1),
+                   beta_re_sd_range = c(0.03, 0.04)),
+    "theta_pcor_re_sd_range is ignored when contemporaneous = 'fixed'.",
     fixed = TRUE
   )
 })
@@ -155,11 +155,11 @@ test_that("mlvar_simulate() warns when temporal random-effect SDs are shrunk", {
   set.seed(1901)
   expect_warning(
     sim <- mlvar_simulate(nperson = 20, nnode = 3, only_nets = TRUE,
-                          temporal_beta_re_sd_range = c(1, 1)),
+                          beta_re_sd_range = c(1, 1)),
     "Temporal random-effect SDs were shrunk",
     fixed = TRUE
   )
-  expect_gt(sim$model$generation_info$shrinkage$n_temporal_shrink, 0)
+  expect_gt(sim$model$generation_info$shrinkage$n_beta_shrink, 0)
 })
 
 test_that("errors in mlvar_simulate() work", {
@@ -208,7 +208,7 @@ test_that("setup_population() returns the population parameters", {
   # Random intercepts and random slopes are uncorrelated
   expect_true(all(pop$omega_cor[1:3, 4:12] == 0))
   expect_equal(dim(pop$theta_fixed), c(3L, 3L))
-  expect_null(pop$k_fixed)
+  expect_null(pop$kappa_fixed)
 })
 
 test_that("setup_population() prepares the edge random effects for orthogonal_re", {
@@ -216,8 +216,8 @@ test_that("setup_population() prepares the edge random effects for orthogonal_re
   pop <- do.call(setup_population, setup_args(contemporaneous = "orthogonal_re"))
 
   expect_equal(pop$n_contemporaneous_edges, choose(3, 2))
-  expect_equal(pop$k_fixed, solve(pop$theta_fixed), tolerance = 1e-8)
-  expect_named(pop$contemporaneous_pcor_re_sd_current,
+  expect_equal(pop$kappa_fixed, solve(pop$theta_fixed), tolerance = 1e-8)
+  expect_named(pop$theta_pcor_re_sd_current,
                c("edge_1_2", "edge_1_3", "edge_2_3"))
 })
 
@@ -257,7 +257,7 @@ test_that("generate_contemporaneous_subjects() uses theta_fixed for every person
   res <- generate_contemporaneous_subjects(pop, nperson = 4, nnode = 3,
                                            contemporaneous = "fixed",
                                            contemporaneous_sparsity = 0.5,
-                                           theta_var = rep(1, 3))
+                                           theta_fixed_var = rep(1, 3))
 
   expect_true(res$valid)
   expect_equal(dim(res$theta), c(3L, 3L, 4L))
@@ -270,7 +270,7 @@ test_that("generate_contemporaneous_subjects() averages the individual covarianc
   res <- generate_contemporaneous_subjects(pop, nperson = 4, nnode = 3,
                                            contemporaneous = "random_ggm",
                                            contemporaneous_sparsity = 0.5,
-                                           theta_var = rep(2, 3))
+                                           theta_fixed_var = rep(2, 3))
 
   expect_equal(res$theta_fixed, apply(res$theta, c(1, 2), mean))
   # Every person has the requested innovation variances
@@ -283,24 +283,24 @@ test_that("generate_contemporaneous_subjects() keeps the precision diagonal fixe
   res <- generate_contemporaneous_subjects(pop, nperson = 4, nnode = 3,
                                            contemporaneous = "orthogonal_re",
                                            contemporaneous_sparsity = 0.5,
-                                           theta_var = rep(1, 3))
+                                           theta_fixed_var = rep(1, 3))
 
   expect_true(res$valid)
-  expect_equal(diag(solve(res$theta[, , 1])), pop$k_diag, tolerance = 1e-8)
-  expect_length(res$gamma_theta_subject_true, 4)
-  expect_equal(diag(res$gamma_theta_fixed_true), rep(0, 3))
+  expect_equal(diag(solve(res$theta[, , 1])), pop$kappa_diag, tolerance = 1e-8)
+  expect_length(res$gamma_theta_subject, 4)
+  expect_equal(diag(res$gamma_theta_fixed), rep(0, 3))
 })
 
 test_that("generate_contemporaneous_subjects() reports invalid draws for orthogonal_re", {
   set.seed(1901)
   pop <- do.call(setup_population, setup_args(contemporaneous = "orthogonal_re"))
   # Huge edge deviations make the precision matrices indefinite
-  pop$contemporaneous_pcor_re_sd_current[] <- 10
+  pop$theta_pcor_re_sd_current[] <- 10
 
   res <- generate_contemporaneous_subjects(pop, nperson = 4, nnode = 3,
                                            contemporaneous = "orthogonal_re",
                                            contemporaneous_sparsity = 0.5,
-                                           theta_var = rep(1, 3))
+                                           theta_fixed_var = rep(1, 3))
   expect_false(res$valid)
 })
 

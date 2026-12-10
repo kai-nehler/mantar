@@ -225,7 +225,7 @@ checker <- function(called_from = NULL, ...) {
 
 
   # Check that each supplied flag is a single TRUE or FALSE
-  for (name in intersect(c("only_nets", "shrink_temporal_fixed",
+  for (name in intersect(c("only_nets", "shrink_beta_fixed",
                            "random_lag_slopes", "keep_imputations",
                            "keep_fits"), names(args))) {
     x <- args[[name]]
@@ -245,12 +245,12 @@ checker <- function(called_from = NULL, ...) {
   }
 
   # Temporal random effects are generated even when beta_fixed is supplied.
-  if ("temporal_beta_re_sd_range" %in% names(args)) {
-    validate_sd_range(args$temporal_beta_re_sd_range, "temporal_beta_re_sd_range")
+  if ("beta_re_sd_range" %in% names(args)) {
+    validate_sd_range(args$beta_re_sd_range, "beta_re_sd_range")
   }
-  if ("temporal_re_correlation_sparsity" %in% names(args)) {
+  if ("beta_re_cor_sparsity" %in% names(args)) {
     validate_proportion(
-      args$temporal_re_correlation_sparsity, "temporal_re_correlation_sparsity"
+      args$beta_re_cor_sparsity, "beta_re_cor_sparsity"
     )
   }
 
@@ -269,16 +269,16 @@ checker <- function(called_from = NULL, ...) {
     if (is.null(args$theta_fixed)) {
       validate_proportion(args$contemporaneous_sparsity, "contemporaneous_sparsity")
 
-      if (!is.numeric(args$theta_var) ||
-          length(args$theta_var) != args$nnode ||
-          any(!is.finite(args$theta_var)) || any(args$theta_var <= 0)) {
-        stop("theta_var must contain one positive variance per node.")
+      if (!is.numeric(args$theta_fixed_var) ||
+          length(args$theta_fixed_var) != args$nnode ||
+          any(!is.finite(args$theta_fixed_var)) || any(args$theta_fixed_var <= 0)) {
+        stop("theta_fixed_var must contain one positive variance per node.")
       }
     }
 
     if (args$contemporaneous == "orthogonal_re") {
       validate_sd_range(
-        args$contemporaneous_pcor_re_sd_range, "contemporaneous_pcor_re_sd_range"
+        args$theta_pcor_re_sd_range, "theta_pcor_re_sd_range"
       )
     }
   }
@@ -304,8 +304,8 @@ checker <- function(called_from = NULL, ...) {
 
   # mlvar_simulate(): shrinkage factors
   shrink_args <- c(
-    "shrink_temporal_fixed_factor",
-    "shrink_temporal_re_factor",
+    "shrink_beta_fixed_factor",
+    "shrink_beta_re_factor",
     "shrink_contemporaneous_re_factor"
   )
   for (name in intersect(shrink_args, names(args))) {

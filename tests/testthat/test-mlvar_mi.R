@@ -26,7 +26,7 @@ test_that("mlvar_mi() runs the complete workflow", {
   set.seed(1901)
   sim <- mlvar_simulate(nbeep = 30, nperson = 20, nnode = 2,
                         contemporaneous = "orthogonal_re",
-                        temporal_beta_re_sd_range = c(0.03, 0.04))
+                        beta_re_sd_range = c(0.03, 0.04))
   dat <- sim$data
   dat$V1[sample(nrow(dat), 60)] <- NA
 

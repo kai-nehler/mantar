@@ -12,21 +12,21 @@ mlvar_simulate(
   temporal_sparsity = 0.5,
   temporal_prop_positive = 0.7,
   beta_fixed = NULL,
-  temporal_beta_re_sd_range = c(0.1, 0.2),
-  temporal_re_correlation_sparsity = 0.5,
+  beta_re_sd_range = c(0.1, 0.2),
+  beta_re_cor_sparsity = 0.5,
   contemporaneous = c("wishart", "random_ggm", "fixed", "orthogonal_re"),
   contemporaneous_sparsity = 0.5,
-  theta_var = rep(1, nnode),
+  theta_fixed_var = rep(1, nnode),
   theta_fixed = NULL,
-  contemporaneous_pcor_re_sd_range = c(0.05, 0.1),
+  theta_pcor_re_sd_range = c(0.05, 0.1),
   between_sparsity = 0.5,
   mu_fixed_sd = 1,
   mu_re_sd_range = c(1, 1),
   omega_mu_fixed = NULL,
-  shrink_temporal_re_factor = 0.9,
-  shrink_contemporaneous_re_factor = 0.9,
-  shrink_temporal_fixed = FALSE,
-  shrink_temporal_fixed_factor = 0.9,
+  shrink_beta_re_factor = 0.9,
+  shrink_theta_re_factor = 0.9,
+  shrink_beta_fixed = FALSE,
+  shrink_beta_fixed_factor = 0.9,
   max_shrink_attempts = 1000L,
   only_nets = FALSE
 )
@@ -56,11 +56,11 @@ lagged predictors). If \code{NULL} (default), the matrix is generated.
 When supplied, \code{temporal_sparsity} and \code{temporal_prop_positive} are ignored
 with a message; temporal random-effect settings remain in effect.}
 
-\item{temporal_beta_re_sd_range}{Lower and upper bounds of the uniform
+\item{beta_re_sd_range}{Lower and upper bounds of the uniform
 distribution from which the random-effect SDs of the person-specific
 temporal coefficients are drawn. Defaults to \code{c(0.1, 0.2)}.}
 
-\item{temporal_re_correlation_sparsity}{Proportion of zero off-diagonal
+\item{beta_re_cor_sparsity}{Proportion of zero off-diagonal
 correlations among the temporal random slopes. A value of \code{1}
 makes these slopes mutually uncorrelated. Random intercepts and temporal
 random slopes are always uncorrelated. Defaults to \code{0.5}.}
@@ -76,18 +76,18 @@ it applies to each person-specific network rather than to
 the population network. Ignored if \code{theta_fixed} is supplied.
 Defaults to \code{0.5}.}
 
-\item{theta_var}{Positive vector of \code{nnode} innovation variances. Defaults
-to \code{rep(1, nnode)}. If \code{theta_fixed} is supplied, \code{theta_var} is ignored
+\item{theta_fixed_var}{Positive vector of \code{nnode} innovation variances. Defaults
+to \code{rep(1, nnode)}. If \code{theta_fixed} is supplied, \code{theta_fixed_var} is ignored
 and replaced by \code{diag(theta_fixed)} with a message.}
 
 \item{theta_fixed}{Optional positive-definite \code{nnode} x \code{nnode}
 population innovation covariance matrix. If \code{NULL} (default), the matrix
-is generated. When supplied, \code{contemporaneous_sparsity} and \code{theta_var}
+is generated. When supplied, \code{contemporaneous_sparsity} and \code{theta_fixed_var}
 are ignored with a message. Cannot be combined with
 \code{contemporaneous = "random_ggm"}, because the population covariance is
 then computed from the person-specific matrices.}
 
-\item{contemporaneous_pcor_re_sd_range}{Lower and upper bounds of the
+\item{theta_pcor_re_sd_range}{Lower and upper bounds of the
 uniform distribution from which the random-effect SDs of the
 contemporaneous partial correlations are drawn. Only used for
 \code{contemporaneous = "orthogonal_re"}; supplying it for other methods
@@ -110,21 +110,21 @@ fixes the random-intercept variances; \code{between_sparsity} and
 \code{mu_re_sd_range} are ignored with a message. Defaults to
 \code{NULL}.}
 
-\item{shrink_temporal_re_factor}{Factor by which the temporal random-effect
+\item{shrink_beta_re_factor}{Factor by which the temporal random-effect
 SDs are multiplied after a person-specific temporal matrix was
 nonstationary. Defaults to \code{0.9}.}
 
-\item{shrink_contemporaneous_re_factor}{Factor by which the contemporaneous
+\item{shrink_theta_re_factor}{Factor by which the contemporaneous
 random-effect SDs are multiplied after a person-specific precision matrix
 was not positive definite. Only used for
 \code{contemporaneous = "orthogonal_re"}. Defaults to \code{0.9}.}
 
-\item{shrink_temporal_fixed}{Logical; whether the population temporal
+\item{shrink_beta_fixed}{Logical; whether the population temporal
 coefficients are also shrunk after a person-specific temporal matrix was
 nonstationary. Defaults to \code{FALSE}.}
 
-\item{shrink_temporal_fixed_factor}{Factor by which the population temporal
-coefficients are multiplied if \code{shrink_temporal_fixed = TRUE}.
+\item{shrink_beta_fixed_factor}{Factor by which the population temporal
+coefficients are multiplied if \code{shrink_beta_fixed = TRUE}.
 Defaults to \code{0.9}.}
 
 \item{max_shrink_attempts}{Maximum number of shrinking steps, counted
@@ -203,7 +203,7 @@ person-specific covariance matrices.}
 \item{\code{"orthogonal_re"}}{A sparse population GGM is generated. For each
 person, independent normal deviations are added to all unique partial
 correlations (including those that are zero in the population), with
-SDs drawn from \code{contemporaneous_pcor_re_sd_range}. The diagonal of the
+SDs drawn from \code{theta_pcor_re_sd_range}. The diagonal of the
 precision matrix is kept fixed.}
 \item{\code{"fixed"}}{All persons share the population covariance matrix.}
 }
@@ -211,7 +211,7 @@ precision matrix is kept fixed.}
 The function then draws person-specific means and temporal coefficients.
 If any person's temporal matrix is nonstationary, the function reduces
 the temporal random-slope SDs and redraws the person-specific parameters.
-If \code{shrink_temporal_fixed = TRUE}, it also scales down the population
+If \code{shrink_beta_fixed = TRUE}, it also scales down the population
 temporal coefficients. For \code{"orthogonal_re"}, a separate step reduces
 the contemporaneous random-effect SDs if a person's precision matrix
 fails the positive-definiteness check.
