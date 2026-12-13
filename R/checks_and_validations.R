@@ -225,7 +225,7 @@ checker <- function(called_from = NULL, ...) {
 
 
   # Check that each supplied flag is a single TRUE or FALSE
-  for (name in intersect(c("only_nets", "shrink_beta_fixed",
+  for (name in intersect(c("only_nets", "shrink_beta_fixed", "keep_temporal_models",
                            "random_lag_slopes", "keep_imputations",
                            "keep_fits"), names(args))) {
     x <- args[[name]]

@@ -15,6 +15,7 @@ mlvar_fits(
   temporal = c("default", "correlated", "orthogonal", "fixed", "unique"),
   contemporaneous = c("default", "correlated", "orthogonal", "fixed", "unique"),
   scale = FALSE,
+  keep_temporal_models = FALSE,
   mlvar_args = list()
 )
 }
@@ -50,6 +51,10 @@ effects of the temporal and contemporaneous networks, passed to
 
 \item{scale}{Logical; whether \code{mlVAR::mlVAR()} standardizes the variables
 before estimation. Defaults to \code{FALSE}.}
+
+\item{keep_temporal_models}{Logical; whether the fitted \code{lmer} models of the
+temporal part (\code{output$temporal}) are kept in every fit. They are not
+needed for pooling and take up most of the memory. Defaults to \code{FALSE}.}
 
 \item{mlvar_args}{Named list with further arguments for \code{mlVAR::mlVAR()}.
 Arguments that are already set internally (e.g., \code{vars}, \code{idvar}, or

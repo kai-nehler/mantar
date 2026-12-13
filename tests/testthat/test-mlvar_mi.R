@@ -219,6 +219,34 @@ test_that("errors in mlvar_impute() work", {
 
 #### Tests for mlvar_fits() ----
 
+test_that("mlvar_fits() drops the temporal models if requested", {
+  testthat::skip_if_not_installed("mlVAR")
+  testthat::skip_if_not_installed("lme4")
+
+  set.seed(1901)
+  sim <- mlvar_simulate(nbeep = 30, nperson = 20, nnode = 2,
+                        contemporaneous = "orthogonal_re",
+                        beta_re_sd_range = c(0.03, 0.04))
+  imputations <- list(datasets = list(sim$data, sim$data))
+
+  fits <- suppressWarnings(mlvar_fits(
+    imputations, idvar = sim$idvar, beepvar = sim$beepvar,
+    network_vars = sim$vars, mlvar_args = list(verbose = FALSE)
+  ))
+
+  # Default: the temporal models are dropped, everything needed for pooling is kept
+  expect_null(fits$fits[[1]]$output$temporal)
+  expect_length(fits$fits[[1]]$output$contemporaneous, 2)
+  expect_false(is.null(fits$fits[[1]]$results$Beta$SD))
+
+  fits_kept <- suppressWarnings(mlvar_fits(
+    imputations, idvar = sim$idvar, beepvar = sim$beepvar,
+    network_vars = sim$vars, keep_temporal_models = TRUE,
+    mlvar_args = list(verbose = FALSE)
+  ))
+  expect_length(fits_kept$fits[[1]]$output$temporal, 2)
+})
+
 test_that("errors in mlvar_fits() work", {
   testthat::skip_if_not_installed("mlVAR")
 

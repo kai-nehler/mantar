@@ -236,7 +236,8 @@ mlvar_mi <- function(
     AR = AR,
     temporal = temporal,
     contemporaneous = contemporaneous,
-    scale = scale
+    scale = scale,
+    keep_temporal_models = keep_fits
   )
 
   # Step 3: Pool the results.
@@ -446,6 +447,9 @@ mlvar_impute <- function(
 #' @param lags Lag order passed to `mlVAR::mlVAR()`. Defaults to `1`. Note
 #'   that the imputation models of `mlvar_impute()` only account for lag-1
 #'   dependencies.
+#' @param keep_temporal_models Logical; whether the fitted `lmer` models of the
+#'   temporal part (`output$temporal`) are kept in every fit. They are not
+#'   needed for pooling and take up most of the memory. Defaults to `FALSE`.
 #'
 #' @returns A list with the elements `fits` (list of `mlVAR` objects, named
 #' `imp1`, `imp2`, ...), `nimp` (number of fits), and `call` (the function
@@ -467,6 +471,7 @@ mlvar_fits <- function(
       "default", "correlated", "orthogonal", "fixed", "unique"
     ),
     scale = FALSE,
+    keep_temporal_models = FALSE,
     mlvar_args = list()) {
 
   if (!requireNamespace("mlVAR", quietly = TRUE)) {
@@ -485,6 +490,7 @@ mlvar_fits <- function(
                         choices = c("default", "correlated", "orthogonal", "fixed", "unique"))
   contemporaneous <- match.arg(tolower(contemporaneous),
                                choices = c("default", "correlated", "orthogonal", "fixed", "unique"))
+  checker(keep_temporal_models = keep_temporal_models)
 
   # scaleWithin = FALSE: pooling requires one common scale per variable
   # across imputations, which within-person standardization would violate.
@@ -510,7 +516,13 @@ mlvar_fits <- function(
 
   fits <- lapply(imputations$datasets, function(dat) {
     args$data <- dat
-    do.call(mlVAR::mlVAR, args)
+    fit <- do.call(mlVAR::mlVAR, args)
+    # The temporal lmer models are summarized in fit$results and not needed
+    # for pooling; dropping them reduces memory considerably.
+    if (!keep_temporal_models) {
+      fit$output$temporal <- NULL
+    }
+    fit
   })
 
   names(fits) <- paste0("imp", seq_along(fits))
