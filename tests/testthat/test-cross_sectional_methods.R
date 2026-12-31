@@ -10,6 +10,18 @@ test_that("print.mantar_network() prints pcor and returns invisibly", {
   expect_identical(out, obj)
 })
 
+test_that("print.mantar_network() rounds only the output if digits is set", {
+  pcor <- matrix(c(0, 0.3456,
+                   0.3456, 0), nrow = 2)
+  obj <- list(pcor = pcor)
+  class(obj) <- "mantar_network"
+
+  # Default: no rounding
+  expect_output(print(obj), "0.3456", fixed = TRUE)
+
+  expect_output(out <- print(obj, digits = 2), "0.35", fixed = TRUE)
+  expect_identical(out, obj)
+})
 
 #### Tests for summary.mantar_neighborhood() ----
 

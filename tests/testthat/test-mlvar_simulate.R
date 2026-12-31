@@ -189,6 +189,12 @@ test_that("errors in mlvar_simulate() work", {
     "'nperson' must be a single positive integer.",
     fixed = TRUE
   )
+
+  expect_error(
+    mlvar_simulate(shrink_theta_re_factor = 1),
+    "shrink_theta_re_factor must be strictly between 0 and 1.",
+    fixed = TRUE
+  )
 })
 
 
