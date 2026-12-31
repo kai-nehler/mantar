@@ -40,11 +40,11 @@ test_that("mlvar_pool() gives the same raw-scale results for scaled and unscaled
 
   fits_raw <- suppressWarnings(mlvar_fits(
     imputations, network_vars = sim$vars, idvar = "ID", beepvar = "beep",
-    scale = FALSE, mlvar_args = list(verbose = FALSE)
+    scale = FALSE
   ))
   fits_scaled <- suppressWarnings(mlvar_fits(
     imputations, network_vars = sim$vars, idvar = "ID", beepvar = "beep",
-    scale = TRUE, mlvar_args = list(verbose = FALSE)
+    scale = TRUE
   ))
 
   pooled_raw <- suppressWarnings(mlvar_pool(fits_raw, output_scale = "raw"))

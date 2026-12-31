@@ -30,6 +30,7 @@ regularization_net(
   imp_method = NULL,
   maxit = 10,
   seed = NULL,
+  verbose = FALSE,
   mice_args = list(),
   lavaan_args = list(),
   glassofast_args = list()
@@ -203,9 +204,14 @@ unordered factor treats its categories as ordered.}
 \code{missing_handling = "stacked-mi"}, passed to \code{\link[mice:mice]{mice::mice()}}. Default is
 \code{NULL}, which means that no seed is set.}
 
+\item{verbose}{Logical; if \code{FALSE} (default), a short message and, in
+interactive sessions, a progress bar are shown during multiple imputation
+(the bar requires \pkg{progressr} and \pkg{mice} >= 3.20.0). If \code{TRUE}, the
+full iteration log of \code{\link[mice:mice]{mice::mice()}} is printed instead.}
+
 \item{mice_args}{Named list with further arguments for \code{\link[mice:mice]{mice::mice()}} when
 \code{missing_handling = "stacked-mi"} (e.g., \code{list(donors = 3)}). Arguments that
-are already set internally (e.g., \code{m}, or \code{method}) are ignored with
+are already set internally (e.g., \code{m} or \code{method}) are ignored with
 a warning.}
 
 \item{lavaan_args}{Named list with further arguments for \code{\link[lavaan:lavCor]{lavaan::lavCor()}},

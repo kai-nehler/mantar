@@ -28,6 +28,7 @@ mlvar_mi(
   dfcom = Inf,
   keep_imputations = FALSE,
   keep_fits = FALSE,
+  verbose = FALSE,
   mice_args = list(),
   mlvar_args = list()
 )
@@ -124,6 +125,12 @@ returned. Defaults to \code{FALSE}.}
 
 \item{keep_fits}{Logical; whether the output of \code{mlvar_fits()} is returned.
 Defaults to \code{FALSE}.}
+
+\item{verbose}{Logical; if \code{FALSE} (default), a short message and, in
+interactive sessions, a progress bar are shown for the imputation and the
+estimation (the bars require \pkg{progressr} and, for the imputation,
+\pkg{mice} >= 3.20.0). If \code{TRUE}, the full iteration log of \code{mice::mice()}
+and the progress bars of \code{mlVAR::mlVAR()} are shown instead.}
 
 \item{mice_args}{Named list with further arguments for \code{mice::mice()}.
 Arguments that are already set internally (e.g., \code{m}, \code{maxit}, \code{method},

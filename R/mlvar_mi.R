@@ -76,6 +76,11 @@
 #'   returned. Defaults to `FALSE`.
 #' @param keep_fits Logical; whether the output of `mlvar_fits()` is returned.
 #'   Defaults to `FALSE`.
+#' @param verbose Logical; if `FALSE` (default), a short message and, in
+#'   interactive sessions, a progress bar are shown for the imputation and the
+#'   estimation (the bars require \pkg{progressr} and, for the imputation,
+#'   \pkg{mice} >= 3.20.0). If `TRUE`, the full iteration log of `mice::mice()`
+#'   and the progress bars of `mlVAR::mlVAR()` are shown instead.
 #' @param mice_args Named list with further arguments for `mice::mice()`.
 #'   Arguments that are already set internally (e.g., `m`, `maxit`, `method`,
 #'   or `predictorMatrix`) are ignored with a warning.
@@ -180,6 +185,7 @@ mlvar_mi <- function(
     dfcom = Inf,
     keep_imputations = FALSE,
     keep_fits = FALSE,
+    verbose = FALSE,
     mice_args = list(),
     mlvar_args = list()) {
 
@@ -214,6 +220,7 @@ mlvar_mi <- function(
           dfcom = dfcom,
           keep_imputations = keep_imputations,
           keep_fits = keep_fits,
+          verbose = verbose,
           mlvar_names = c(network_vars, idvar))
   if (nimp < 2) {
     stop("'nimp' must be at least 2 for pooling.", call. = FALSE)
@@ -234,6 +241,7 @@ mlvar_mi <- function(
     window = window,
     random_lag_slopes = random_lag_slopes,
     seed = seed,
+    verbose = verbose,
     mice_args = mice_args
   )
 
@@ -249,7 +257,8 @@ mlvar_mi <- function(
     temporal = temporal,
     contemporaneous = contemporaneous,
     scale = scale,
-    keep_temporal_models = keep_fits
+    keep_temporal_models = keep_fits,
+    verbose = verbose
   )
 
   # Step 3: Pool the results.
@@ -335,6 +344,7 @@ mlvar_impute <- function(
     window = 1L,
     random_lag_slopes = FALSE,
     seed = NULL,
+    verbose = FALSE,
     mice_args = list()) {
 
   imp_format <- match.arg(tolower(imp_format), choices = c("long", "wide"))
@@ -348,6 +358,7 @@ mlvar_impute <- function(
   }
 
   checker(nimp = nimp,
+          verbose = verbose,
           maxit = maxit)
 
   # mlVAR-specific checks: column names only, person and beep identifiers
@@ -418,7 +429,7 @@ mlvar_impute <- function(
 
   fixed$m <- nimp
   fixed$maxit <- maxit
-  fixed$printFlag <- FALSE
+  fixed$printFlag <- verbose
   # mice() expects seed = NA (not NULL) when no seed is set
   if (!is.null(seed)) {
     fixed$seed <- seed
@@ -430,7 +441,12 @@ mlvar_impute <- function(
     arg_name = "mice_args"
   )
 
-  mids <- do.call(mice::mice, args)
+  mids <- run_with_progress(
+    function() do.call(mice::mice, args),
+    msg = paste0("Imputing missing values (", nimp, " imputations, ",
+                 maxit, " iterations)"),
+    verbose = verbose
+  )
   datasets <- mice::complete(mids, action = "all")
 
   # Back to long format with the user's identifiers: one row per person
@@ -493,6 +509,7 @@ mlvar_fits <- function(
     ),
     scale = FALSE,
     keep_temporal_models = FALSE,
+    verbose = FALSE,
     mlvar_args = list()) {
 
   if (!requireNamespace("mlVAR", quietly = TRUE)) {
@@ -512,6 +529,7 @@ mlvar_fits <- function(
   contemporaneous <- match.arg(tolower(contemporaneous),
                                choices = c("default", "correlated", "orthogonal", "fixed", "unique"))
   checker(keep_temporal_models = keep_temporal_models,
+          verbose = verbose,
           mlvar_names = c(network_vars, idvar))
 
   # scaleWithin = FALSE: pooling requires one common scale per variable
@@ -527,7 +545,8 @@ mlvar_fits <- function(
     temporal = temporal,
     contemporaneous = contemporaneous,
     scale = scale,
-    scaleWithin = FALSE
+    scaleWithin = FALSE,
+    verbose = verbose
   )
 
   args <- merge_args(
@@ -536,16 +555,31 @@ mlvar_fits <- function(
     arg_name = "mlvar_args"
   )
 
-  fits <- lapply(imputations$datasets, function(dat) {
-    args$data <- dat
-    fit <- do.call(mlVAR::mlVAR, args)
-    # The temporal lmer models are summarized in fit$results and not needed
-    # for pooling; dropping them reduces memory considerably.
-    if (!keep_temporal_models) {
-      fit$output$temporal <- NULL
+  fit_datasets <- function() {
+    # Signal the progress after each data set (shown by run_with_progress())
+    step <- function() NULL
+    if (!verbose && requireNamespace("progressr", quietly = TRUE)) {
+      step <- progressr::progressor(steps = length(imputations$datasets))
     }
-    fit
-  })
+
+    lapply(imputations$datasets, function(dat) {
+      args$data <- dat
+      fit <- do.call(mlVAR::mlVAR, args)
+      # The temporal lmer models are summarized in fit$results and not needed
+      # for pooling; dropping them reduces memory considerably.
+      if (!keep_temporal_models) {
+        fit$output$temporal <- NULL
+      }
+      step()
+      fit
+    })
+  }
+
+  fits <- run_with_progress(
+    fit_datasets,
+    msg = paste0("Estimating the models (", length(imputations$datasets), " data sets)"),
+    verbose = verbose
+  )
 
   names(fits) <- paste0("imp", seq_along(fits))
 

@@ -34,7 +34,7 @@ test_that("mlvar_mi() runs the complete workflow", {
     res <- suppressWarnings(mlvar_mi(
       dat, idvar = "ID", beepvar = "beep", network_vars = sim$vars,
       nimp = 2, maxit = 2, imp_format = format, output_scale = "raw",
-      seed = 1901, mlvar_args = list(verbose = FALSE)
+      seed = 1901
     ))
 
     expect_s3_class(res, "mantar_mlvar_mi")
@@ -43,6 +43,44 @@ test_that("mlvar_mi() runs the complete workflow", {
     expect_false(anyNA(res$results$Beta$mean))
   }
 })
+
+test_that("mlvar_mi() shows messages or the output of mice and mlVAR", {
+  testthat::skip_if_not_installed("mice")
+  testthat::skip_if_not_installed("mlVAR")
+  testthat::skip_if_not_installed("lme4")
+
+  set.seed(1901)
+  sim <- mlvar_simulate(nbeep = 30, nperson = 20, nnode = 2,
+                        contemporaneous = "orthogonal_re",
+                        beta_re_sd_range = c(0.03, 0.04))
+  dat <- sim$data
+  dat$V1[sample(nrow(dat), 60)] <- NA
+
+  run <- function(verbose) {
+    suppressWarnings(mlvar_mi(
+      dat, idvar = "ID", beepvar = "beep", network_vars = sim$vars,
+      nimp = 2, maxit = 2, imp_format = "wide", seed = 1901, verbose = verbose
+    ))
+  }
+
+  # Default: one message per step, no output of mice and mlVAR
+  log <- capture.output(messages <- testthat::capture_messages(res <- run(FALSE)))
+  expect_length(log, 0)
+  expect_true("Imputing missing values (2 imputations, 2 iterations)\n" %in% messages)
+  expect_true("Estimating the models (2 data sets)\n" %in% messages)
+
+  # verbose = TRUE: iteration log of mice and progress bars of mlVAR
+  log <- capture.output(
+    messages <- testthat::capture_messages(res_verbose <- run(TRUE))
+  )
+  expect_true(any(grepl("iter", log)))
+  expect_true(any(grepl("100%", log)))
+  expect_false(any(grepl("Imputing missing values|\\(2 data sets\\)", messages)))
+
+  # The output does not affect the results
+  expect_equal(res$results, res_verbose$results)
+})
+
 
 test_that("errors in mlvar_mi() work", {
   dat <- make_esm_data()
@@ -245,7 +283,7 @@ test_that("mlvar_fits() drops the temporal models if requested", {
 
   fits <- suppressWarnings(mlvar_fits(
     imputations, idvar = sim$idvar, beepvar = sim$beepvar,
-    network_vars = sim$vars, mlvar_args = list(verbose = FALSE)
+    network_vars = sim$vars
   ))
 
   # Default: the temporal models are dropped, everything needed for pooling is kept
@@ -255,8 +293,7 @@ test_that("mlvar_fits() drops the temporal models if requested", {
 
   fits_kept <- suppressWarnings(mlvar_fits(
     imputations, idvar = sim$idvar, beepvar = sim$beepvar,
-    network_vars = sim$vars, keep_temporal_models = TRUE,
-    mlvar_args = list(verbose = FALSE)
+    network_vars = sim$vars, keep_temporal_models = TRUE
   ))
   expect_length(fits_kept$fits[[1]]$output$temporal, 2)
 })

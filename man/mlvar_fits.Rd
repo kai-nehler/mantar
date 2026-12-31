@@ -16,6 +16,7 @@ mlvar_fits(
   contemporaneous = c("default", "correlated", "orthogonal", "fixed", "unique"),
   scale = FALSE,
   keep_temporal_models = FALSE,
+  verbose = FALSE,
   mlvar_args = list()
 )
 }
@@ -59,6 +60,12 @@ before estimation. Defaults to \code{FALSE}.}
 \item{keep_temporal_models}{Logical; whether the fitted \code{lmer} models of the
 temporal part (\code{output$temporal}) are kept in every fit. They are not
 needed for pooling and take up most of the memory. Defaults to \code{FALSE}.}
+
+\item{verbose}{Logical; if \code{FALSE} (default), a short message and, in
+interactive sessions, a progress bar are shown for the imputation and the
+estimation (the bars require \pkg{progressr} and, for the imputation,
+\pkg{mice} >= 3.20.0). If \code{TRUE}, the full iteration log of \code{mice::mice()}
+and the progress bars of \code{mlVAR::mlVAR()} are shown instead.}
 
 \item{mlvar_args}{Named list with further arguments for \code{mlVAR::mlVAR()}.
 Arguments that are already set internally (e.g., \code{vars}, \code{idvar}, or

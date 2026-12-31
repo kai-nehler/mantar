@@ -18,6 +18,7 @@ mlvar_impute(
   window = 1L,
   random_lag_slopes = FALSE,
   seed = NULL,
+  verbose = FALSE,
   mice_args = list()
 )
 }
@@ -75,6 +76,12 @@ whether the lag-1 predictors receive random slopes in the imputation
 model in addition to the random intercept. Defaults to \code{FALSE}.}
 
 \item{seed}{Optional seed passed to \code{mice::mice()}. Defaults to \code{NULL}.}
+
+\item{verbose}{Logical; if \code{FALSE} (default), a short message and, in
+interactive sessions, a progress bar are shown for the imputation and the
+estimation (the bars require \pkg{progressr} and, for the imputation,
+\pkg{mice} >= 3.20.0). If \code{TRUE}, the full iteration log of \code{mice::mice()}
+and the progress bars of \code{mlVAR::mlVAR()} are shown instead.}
 
 \item{mice_args}{Named list with further arguments for \code{mice::mice()}.
 Arguments that are already set internally (e.g., \code{m}, \code{maxit}, \code{method},
