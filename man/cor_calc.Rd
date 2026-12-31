@@ -13,7 +13,9 @@ cor_calc(
   nimp = 20,
   imp_method = NULL,
   maxit = 10,
-  ...
+  seed = NULL,
+  mice_args = list(),
+  lavaan_args = list()
 )
 }
 \arguments{
@@ -83,9 +85,21 @@ unordered factor treats its categories as ordered.}
 \item{maxit}{Maximum number of iterations for the imputation algorithm when
 \code{missing_handling = "stacked-mi"}. Defaults to \code{10}.}
 
-\item{...}{Further arguments passed to internal functions. When
-\code{missing_handling = "stacked-mi"}, these are passed on to \code{\link[mice:mice]{mice::mice()}}
-(e.g., \code{seed} or \code{printFlag}).}
+\item{seed}{Optional seed for the imputation when
+\code{missing_handling = "stacked-mi"}, passed to \code{\link[mice:mice]{mice::mice()}}. Default is
+\code{NULL}, which means that no seed is set.}
+
+\item{mice_args}{Named list with further arguments for \code{\link[mice:mice]{mice::mice()}} when
+\code{missing_handling = "stacked-mi"} (e.g., \code{list(donors = 3)}). Arguments that
+are already set internally (e.g., \code{m}, or \code{method}) are ignored with
+a warning.}
+
+\item{lavaan_args}{Named list with further arguments for \code{\link[lavaan:lavCor]{lavaan::lavCor()}},
+which is used for the EM algorithm (\code{missing_handling = "two-step-em"}) and
+for polychoric and polyserial correlations (\code{ordered = TRUE}). See
+\code{\link[lavaan:lavOptions]{lavaan::lavOptions()}} for the available options. Arguments that are already
+set internally (e.g., \code{ordered}, \code{missing}, or \code{output}) are ignored with a
+warning.}
 }
 \value{
 A list containing:

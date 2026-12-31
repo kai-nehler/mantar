@@ -64,9 +64,19 @@
 #' unordered factor treats its categories as ordered.
 #' @param maxit Maximum number of iterations for the imputation algorithm when
 #' `missing_handling = "stacked-mi"`. Defaults to `10`.
-#' @param ... Further arguments passed to internal functions. When
-#' `missing_handling = "stacked-mi"`, these are passed on to [mice::mice()]
-#' (e.g., `seed` or `printFlag`).
+#' @param seed Optional seed for the imputation when
+#' `missing_handling = "stacked-mi"`, passed to [mice::mice()]. Default is
+#' `NULL`, which means that no seed is set.
+#' @param mice_args Named list with further arguments for [mice::mice()] when
+#' `missing_handling = "stacked-mi"` (e.g., `list(donors = 3)`). Arguments that
+#' are already set internally (e.g., `m`, or `method`) are ignored with
+#' a warning.
+#' @param lavaan_args Named list with further arguments for [lavaan::lavCor()],
+#' which is used for the EM algorithm (`missing_handling = "two-step-em"`) and
+#' for polychoric and polyserial correlations (`ordered = TRUE`). See
+#' [lavaan::lavOptions()] for the available options. Arguments that are already
+#' set internally (e.g., `ordered`, `missing`, or `output`) are ignored with a
+#' warning.
 #'
 #' @details
 #' Correlations between the network variables are computed pairwise, depending
@@ -151,10 +161,8 @@ cor_calc <- function(data, ordered = FALSE,
                      network_vars = NULL, auxiliary_vars = NULL,
                      missing_handling = "two-step-em",
                      nimp = 20, imp_method = NULL,
-                     maxit = 10, ...) {
-
-  # Capture additional arguments
-  dots <- list(...)
+                     maxit = 10, seed = NULL,
+                     mice_args = list(), lavaan_args = list()) {
 
   # Set variable names if not provided
   if (!is.null(data) && is.null(colnames(data))) {
@@ -288,11 +296,11 @@ cor_calc <- function(data, ordered = FALSE,
       }
 
       # Estimate correlation matrix with EM algorithm
-      lavobject <- suppressWarnings(try(lavaan::lavCor(data,
-                                                       missing = "ml", se = "none", meanstructure = TRUE,
-                                                       estimator = "ML", output = "fit")))
-      # If lavcor fails - stop the estimation
-      if (inherits(lavobject, "try-error")) stop("lavaan::lavCor failed. Check your data.")
+      lavobject <- run_lavcor(
+        fixed = list(object = data, missing = "ml", se = "none", meanstructure = TRUE,
+                     estimator = "ML", output = "fit"),
+        lavaan_args = lavaan_args
+      )
       # Extract estimated correlation matrix and means
       mat <- stats::cov2cor(lavaan::inspect(lavobject, "cov.ov"))
       means <- lavaan::inspect(lavobject, "mean.ov")
@@ -339,10 +347,15 @@ cor_calc <- function(data, ordered = FALSE,
                              data[polr_vars], polr_values)
 
       # Perform multiple imputation and stack the data
-      mice_args <- list(data = data, m = nimp, maxit = maxit,
-                        method = imp_method, printFlag = FALSE)
-      if (length(dots) > 0L) mice_args[names(dots)] <- dots
-      imputed_data <- suppressMessages(do.call(mice::mice, mice_args))
+      fixed <- list(data = data, m = nimp, maxit = maxit,
+                    method = imp_method, printFlag = FALSE)
+      # mice() expects seed = NA (not NULL) when no seed is set
+      # so do not include seed = NULL in argument list
+      if (!is.null(seed)) {
+        fixed$seed <- seed
+      }
+      args <- merge_args(fixed = fixed, extra = mice_args, arg_name = "mice_args")
+      imputed_data <- suppressMessages(do.call(mice::mice, args))
       stacked_data <- mice::complete(imputed_data, c(1:nimp))
       # convert variables imputed with "polr" back to their original numeric values
       stacked_data[polr_vars] <- Map(function(x, v) v[as.integer(x)],
@@ -352,12 +365,11 @@ cor_calc <- function(data, ordered = FALSE,
       stacked_data <- stacked_data[, network_vars, drop = FALSE] # reduce only to the network variables
 
       if (any_ord) {
-        mat <- suppressWarnings(
-          try(lavaan::lavCor(stacked_data, ordered = network_vars[ordered],
-                             se = "none", output = "cor"))
+        mat <- run_lavcor(
+          fixed = list(object = stacked_data, ordered = network_vars[ordered],
+                       missing = "listwise", se = "none", output = "cor"),
+          lavaan_args = lavaan_args
         )
-        if (inherits(mat, "try-error"))
-          stop("lavaan::lavCor failed. Check your data.")
       } else {
         mat <- stats::cor(stacked_data)
         means <- colMeans(stacked_data)
@@ -384,12 +396,11 @@ cor_calc <- function(data, ordered = FALSE,
       data_complete <- stats::na.omit(data)
 
       if (any_ord) {
-        mat <- suppressWarnings(
-          try(lavaan::lavCor(data_complete, ordered = network_vars[ordered],
-                             missing = "listwise", se = "none", output = "cor"))
+        mat <- run_lavcor(
+          fixed = list(object = data_complete, ordered = network_vars[ordered],
+                       missing = "listwise", se = "none", output = "cor"),
+          lavaan_args = lavaan_args
         )
-        if (inherits(mat, "try-error"))
-          stop("lavaan::lavCor failed. Check your data.")
       } else {
         mat <- stats::cov2cor(stats::cov(data_complete, use = "complete.obs"))
         means <- colMeans(data_complete)
@@ -400,9 +411,11 @@ cor_calc <- function(data, ordered = FALSE,
 
     # no missing values: auxiliary variables are not allowed, so data only contains network variables
     if (any_ord){
-      mat <- suppressWarnings(try(lavaan::lavCor(data, ordered = network_vars[ordered],
-                                                 se = "none", output = "cor")))
-      if (inherits(mat, "try-error")) stop("lavaan::lavCor failed. Check your data.")
+      mat <- run_lavcor(
+        fixed = list(object = data, ordered = network_vars[ordered],
+                     missing = "listwise", se = "none", output = "cor"),
+        lavaan_args = lavaan_args
+      )
     } else {
       mat <- stats::cov2cor(stats::cov(data))
       means <- colMeans(data)
@@ -501,4 +514,32 @@ chosen_vars_handling <- function(vars, data = NULL, mat = NULL,
   stop(
     "'", arg_name, "' must be numeric indices, character variable names, or NULL."
   )
+}
+
+
+
+#' @title Run lavaan::lavCor() with additional arguments
+#'
+#' @description
+#' Combines the internally set arguments with the arguments supplied by the
+#' user and calls `lavaan::lavCor()`. Stops with an informative error if the
+#' estimation fails.
+#'
+#' @param fixed Named list with the internally set arguments.
+#' @param lavaan_args Named list with additional arguments.
+#'
+#' @returns The output of `lavaan::lavCor()`.
+#' @noRd
+run_lavcor <- function(fixed, lavaan_args) {
+  args <- merge_args(fixed = fixed, extra = lavaan_args, arg_name = "lavaan_args")
+
+  res <- suppressWarnings(try(do.call(lavaan::lavCor, args), silent = TRUE))
+  if (inherits(res, "try-error")) {
+    stop(
+      "lavaan::lavCor failed. Check your data and `lavaan_args`. ",
+      "Message from lavaan: ", conditionMessage(attr(res, "condition")),
+      call. = FALSE
+    )
+  }
+  res
 }

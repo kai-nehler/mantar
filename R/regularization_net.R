@@ -101,9 +101,10 @@
 #' @param gamma Optional user-specified vector of positive gamma values. If
 #' supplied, these values are used instead of the generated grid or the
 #' penalty-specific default. Ignored for `penalty = "glasso"`.
-#' @param ... Further arguments passed to [cor_calc()] (e.g., `maxit`) and, when
-#' `missing_handling = "stacked-mi"`, on to [mice::mice()] (e.g., `seed`).
-#' Ignored otherwise.
+#' @param glassofast_args Named list with further arguments for
+#' [glassoFast::glassoFast()], which estimates the networks for all penalties
+#' (e.g., `list(thr = 1e-6)` for a stricter convergence threshold). Arguments
+#' that are already set internally (`S` and `rho`) are ignored with a warning.
 #'
 #'
 #' @return A list with the following elements:
@@ -297,7 +298,10 @@ regularization_net <- function(data = NULL, ns = NULL, mat = NULL,
                                lambda = NULL, gamma = NULL,
                                ordered = FALSE,
                                missing_handling = "two-step-em",
-                               nimp = 20, imp_method = NULL, ...) {
+                               nimp = 20, imp_method = NULL,
+                               maxit = 10, seed = NULL,
+                               mice_args = list(), lavaan_args = list(),
+                               glassofast_args = list()) {
 
 
   # Check: Valid penalty type, likelihood
@@ -358,7 +362,9 @@ regularization_net <- function(data = NULL, ns = NULL, mat = NULL,
 
     cor_out <- cor_calc(data = data, network_vars = network_vars,
                         auxiliary_vars = auxiliary_vars, missing_handling = missing_handling,
-                        ordered = ordered, nimp = nimp, imp_method = imp_method, ...)
+                        ordered = ordered, nimp = nimp, imp_method = imp_method,
+                        maxit = maxit, seed = seed, mice_args = mice_args,
+                        lavaan_args = lavaan_args)
     list2env(cor_out, envir = environment())
     list2env(cor_out$args, envir = environment())
 
@@ -452,7 +458,8 @@ regularization_net <- function(data = NULL, ns = NULL, mat = NULL,
     n_gamma = n_gamma,
     pen_diag = pen_diag,
     lambda = lambda,
-    gamma = gamma
+    gamma = gamma,
+    glassofast_args = glassofast_args
   )
 
   # Prepare output
@@ -496,6 +503,7 @@ regularization_net <- function(data = NULL, ns = NULL, mat = NULL,
 #' @param pen_diag Logical; should the diagonal elements be penalized in the regularization process?
 #' @param lambda Optional user-specified vector of lambda values.
 #' @param gamma Optional user-specified vector of gamma values.
+#' @param glassofast_args Named list with further arguments for `glassoFast::glassoFast()`.
 #'
 #' @returns
 #' \describe{
@@ -513,7 +521,8 @@ regularization_sel <- function(mat, data = NULL, means = NULL, n,
                                n_lambda = 50,
                                lambda_min_ratio = 0.01,
                                n_gamma = 50, pen_diag = FALSE,
-                               lambda = NULL, gamma = NULL) {
+                               lambda = NULL, gamma = NULL,
+                               glassofast_args = list()) {
 
 
   # be sure that mat is of class matrix
@@ -544,10 +553,15 @@ regularization_sel <- function(mat, data = NULL, means = NULL, n,
     gamma = gamma
   )
 
+  # combine fixed and user-specified arguments (rho is filled in for each penalty matrix)
+  args <- merge_args(fixed = list(S = mat, rho = NULL), extra = glassofast_args,
+                     arg_name = "glassofast_args")
+
   # process separately for all penalty matrices
   results <- lapply(pen_results$pen_mats, function(rho_mat) {
     # estimate network for given penalty matrix
-    cand_net <- glassoFast::glassoFast(S = mat, rho = rho_mat)
+    args$rho <- rho_mat
+    cand_net <- do.call(glassoFast::glassoFast, args)
     dimnames(cand_net$wi) <- list(varnames, varnames)
     dimnames(cand_net$w)  <- list(varnames, varnames)
 

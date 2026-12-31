@@ -146,7 +146,9 @@ neighborhood_net <- function(data = NULL, ns = NULL, mat = NULL,
                              n_calc = "individual", ic_type = "bic",
                              ordered = FALSE, pcor_merge_rule = "and",
                              missing_handling = "two-step-em",
-                              nimp = 20, imp_method = NULL, ...){
+                             nimp = 20, imp_method = NULL,
+                             maxit = 10, seed = NULL,
+                             mice_args = list(), lavaan_args = list()){
 
   # Match arguments
   ic_type <- match.arg(tolower(ic_type), choices = c("bic", "aic", "aicc"))
@@ -177,7 +179,9 @@ neighborhood_net <- function(data = NULL, ns = NULL, mat = NULL,
 
     cor_out <- cor_calc(data = data, network_vars = network_vars,
                         auxiliary_vars = auxiliary_vars, missing_handling = missing_handling,
-                        ordered = ordered, nimp = nimp, imp_method = imp_method, ...)
+                        ordered = ordered, nimp = nimp, imp_method = imp_method,
+                        maxit = maxit, seed = seed, mice_args = mice_args,
+                        lavaan_args = lavaan_args)
     list2env(cor_out, envir = environment())
     list2env(cor_out$args, envir = environment())
 

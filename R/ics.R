@@ -162,12 +162,11 @@ mat_calculate_sample_size <- function(data, n_calc = c("average", "max", "total"
 #'      \item `"mat_based"` – uses the matrix-based likelihood, which only
 #'      requires a sample correlation matrix and an effective sample size.
 #'      }
-#' @param ... Further arguments passed to internal functions.
 #'
 #' @returns A single numeric value with the information criterion
 #' @noRd
 mat_ic_calc <- function(data = NULL, sample_cor = NULL, theta, mu = NULL, n,
-                        ic_type = "ebic", extended_gamma = 0.5, likelihood = "obs_based", ...){
+                        ic_type = "ebic", extended_gamma = 0.5, likelihood = "obs_based"){
 
   # ensure ic_type is consistent
   ic_type <- match.arg(tolower(ic_type), choices = c("ebic", "bic", "aic"))

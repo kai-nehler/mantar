@@ -43,9 +43,6 @@
 #' for each variable in `data` when `missing_handling = "stacked-mi"`. Default is
 #' `NULL`, which uses the defaults of \pkg{mice}. Only used when `data` is
 #' provided without `mat`. See [cor_calc()] for details.
-#' @param ... Further arguments passed to [cor_calc()] (e.g., `maxit`) and, when
-#' `missing_handling = "stacked-mi"`, on to [mice::mice()] (e.g., `seed`).
-#' Ignored otherwise.
 #'
 #' @return A list with the following elements:
 #' \describe{
@@ -152,7 +149,9 @@
 #' result_mis$R2
 regression_opt <- function(data = NULL, n = NULL, mat = NULL, dep_ind,
                            n_calc = "individual", ic_type = "bic", ordered = FALSE,
-                           missing_handling = "two-step-em", nimp = 20, imp_method = NULL, ...) {
+                           missing_handling = "two-step-em", nimp = 20, imp_method = NULL,
+                           maxit = 10, seed = NULL,
+                           mice_args = list(), lavaan_args = list()) {
 
   # Argument checks
   ic_type <- match.arg(tolower(ic_type), choices = c("aic", "bic", "aicc"))
@@ -188,7 +187,9 @@ regression_opt <- function(data = NULL, n = NULL, mat = NULL, dep_ind,
   if (!is.null(data) && is.null(mat)) {
 
     cor_out <- cor_calc(data = data, ordered = ordered,
-                        missing_handling = missing_handling, nimp = nimp, imp_method = imp_method, ...)
+                        missing_handling = missing_handling, nimp = nimp, imp_method = imp_method,
+                        maxit = maxit, seed = seed, mice_args = mice_args,
+                        lavaan_args = lavaan_args)
     list2env(cor_out, envir = environment())
 
     if (is.null(n)){

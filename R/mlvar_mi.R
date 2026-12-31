@@ -9,6 +9,7 @@
 #' @param data Data frame in long format with one row per person and
 #'   measurement occasion.
 #' @param idvar Name of the column in `data` that identifies the persons.
+#'   The name must be syntactically valid in R (e.g., no spaces).
 #' @param beepvar Name of the column in `data` that contains the measurement
 #'   occasions as non-negative whole numbers. Each combination of `idvar` and
 #'   `beepvar` must occur only once. Consecutive values are treated as
@@ -18,7 +19,7 @@
 #'   occasion of the next day are treated as consecutive if their numbers are.
 #' @param network_vars Character vector with the names of the network
 #'   variables. They must be numeric or ordered factors and are treated as
-#'   continuous.
+#'   continuous. Their names must be syntactically valid in R (e.g., no spaces).
 #' @param nimp Number of imputations. Must be at least 2, as the results are
 #'   pooled with Rubin's rules. Defaults to `20`.
 #' @param maxit Number of iterations of `mice::mice()`. Defaults to `20`.

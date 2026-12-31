@@ -22,7 +22,8 @@ mlvar_fits(
 \arguments{
 \item{imputations}{Output of \code{mlvar_impute()}.}
 
-\item{idvar}{Name of the column in \code{data} that identifies the persons.}
+\item{idvar}{Name of the column in \code{data} that identifies the persons.
+The name must be syntactically valid in R (e.g., no spaces).}
 
 \item{beepvar}{Name of the column in \code{data} that contains the measurement
 occasions as non-negative whole numbers. Each combination of \code{idvar} and
@@ -34,7 +35,7 @@ occasion of the next day are treated as consecutive if their numbers are.}
 
 \item{network_vars}{Character vector with the names of the network
 variables. They must be numeric or ordered factors and are treated as
-continuous.}
+continuous. Their names must be syntactically valid in R (e.g., no spaces).}
 
 \item{lags}{Lag order passed to \code{mlVAR::mlVAR()}. Defaults to \code{1}. Note
 that the imputation models of \code{mlvar_impute()} only account for lag-1
