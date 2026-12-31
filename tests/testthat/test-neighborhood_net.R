@@ -95,6 +95,30 @@ test_that("neighborhood_net() informs which input is used if mat and data are pr
   )
 })
 
+test_that("neighborhood_net() passes the imputation and lavaan arguments to cor_calc()", {
+  res <- neighborhood_net(
+    data = mantar_dummy_mis_cont, missing_handling = "stacked-mi",
+    nimp = 2, maxit = 2, seed = 1901, mice_args = list(donors = 1)
+  )
+  cor_res <- cor_calc(
+    data = mantar_dummy_mis_cont, missing_handling = "stacked-mi",
+    nimp = 2, maxit = 2, seed = 1901, mice_args = list(donors = 1)
+  )
+  expect_equal(mice::complete(res$imputed_data, "all"),
+               mice::complete(cor_res$imputed_data, "all"))
+
+  expect_error(
+    neighborhood_net(data = mantar_dummy_mis_cont, lavaan_args = list(notanoption = 1)),
+    "notanoption"
+  )
+  # Misspelled arguments are no longer ignored silently
+  expect_error(
+    neighborhood_net(data = mantar_dummy_full_cont, maxitt = 5),
+    "unused argument"
+  )
+})
+
+
 test_that("errors in neighborhood_net() work", {
   # Matrix input
   expect_error(

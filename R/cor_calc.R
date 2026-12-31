@@ -69,7 +69,7 @@
 #' `NULL`, which means that no seed is set.
 #' @param mice_args Named list with further arguments for [mice::mice()] when
 #' `missing_handling = "stacked-mi"` (e.g., `list(donors = 3)`). Arguments that
-#' are already set internally (e.g., `m`, or `method`) are ignored with
+#' are already set internally (e.g., `m` or `method`) are ignored with
 #' a warning.
 #' @param lavaan_args Named list with further arguments for [lavaan::lavCor()],
 #' which is used for the EM algorithm (`missing_handling = "two-step-em"`) and

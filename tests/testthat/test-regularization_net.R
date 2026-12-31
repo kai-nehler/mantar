@@ -384,6 +384,53 @@ test_that("regularization_net() informs which input is used for obs_based likeli
   )
 })
 
+test_that("regularization_net() passes the imputation and lavaan arguments to cor_calc()", {
+  res <- regularization_net(
+    data = mantar_dummy_mis_cont, missing_handling = "stacked-mi",
+    nimp = 2, maxit = 2, seed = 1901, mice_args = list(donors = 1)
+  )
+  cor_res <- cor_calc(
+    data = mantar_dummy_mis_cont, missing_handling = "stacked-mi",
+    nimp = 2, maxit = 2, seed = 1901, mice_args = list(donors = 1)
+  )
+  expect_equal(mice::complete(res$imputed_data, "all"),
+               mice::complete(cor_res$imputed_data, "all"))
+
+  expect_error(
+    regularization_net(data = mantar_dummy_mis_cont, lavaan_args = list(notanoption = 1)),
+    "notanoption"
+  )
+  # Misspelled arguments are no longer ignored silently
+  expect_error(
+    regularization_net(data = mantar_dummy_full_cont, maxitt = 5),
+    "unused argument"
+  )
+})
+
+test_that("regularization_net() passes glassofast_args to glassoFast", {
+  # A single, very loose iteration must change the estimated precision matrices
+  res <- regularization_net(data = mantar_dummy_full_cont, n_lambda = 5)
+  res_loose <- regularization_net(data = mantar_dummy_full_cont, n_lambda = 5,
+                                  glassofast_args = list(thr = 10, maxIt = 1))
+  expect_false(isTRUE(all.equal(res$full_results[[1]]$wi, res_loose$full_results[[1]]$wi)))
+
+  # Only one warning, although several networks are estimated
+  warns <- testthat::capture_warnings(
+    res_rho <- regularization_net(data = mantar_dummy_full_cont, n_lambda = 5,
+                                  glassofast_args = list(rho = 0.5))
+  )
+  expect_length(warns, 1)
+  expect_match(warns, "Ignoring `rho` in `glassofast_args`", fixed = TRUE)
+  expect_equal(res_rho$pcor, res$pcor)
+
+  expect_error(
+    regularization_net(data = mantar_dummy_full_cont, n_lambda = 5,
+                       glassofast_args = list(not_an_argument = 1)),
+    "unused argument"
+  )
+})
+
+
 test_that("errors in regularization_net() work", {
   # Penalty and likelihood
   expect_error(

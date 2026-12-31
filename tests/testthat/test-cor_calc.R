@@ -170,6 +170,63 @@ test_that("cor_calc() warns if ordered also covers the auxiliary variables", {
   )
 })
 
+test_that("cor_calc() passes seed and mice_args to mice", {
+  res <- cor_calc(data = mantar_dummy_mis_cont, missing_handling = "stacked-mi",
+                  nimp = 2, maxit = 2, seed = 1901)
+  res_same <- cor_calc(data = mantar_dummy_mis_cont, missing_handling = "stacked-mi",
+                       nimp = 2, maxit = 2, seed = 1901)
+  res_donors <- cor_calc(data = mantar_dummy_mis_cont, missing_handling = "stacked-mi",
+                         nimp = 2, maxit = 2, seed = 1901,
+                         mice_args = list(donors = 1))
+
+  expect_equal(res$mat, res_same$mat)
+  expect_false(isTRUE(all.equal(res$mat, res_donors$mat)))
+  expect_equal(res$imputed_data$iteration, 2)
+})
+
+test_that("cor_calc() ignores mice_args that are set internally with a warning", {
+  expect_warning(
+    res <- cor_calc(data = mantar_dummy_mis_cont, missing_handling = "stacked-mi",
+                    nimp = 2, maxit = 2, mice_args = list(m = 3)),
+    "Ignoring `m` in `mice_args`",
+    fixed = TRUE
+  )
+  expect_equal(res$imputed_data$m, 2)
+})
+
+test_that("cor_calc() passes lavaan_args to lavaan", {
+  # Two-step EM
+  expect_error(
+    cor_calc(data = mantar_dummy_mis_cont, missing_handling = "two-step-em",
+             lavaan_args = list(notanoption = 1)),
+    "notanoption"
+  )
+  # Polychoric correlations: complete data, listwise deletion and stacked MI
+  expect_error(
+    cor_calc(data = mantar_dummy_full_cat, ordered = TRUE,
+             lavaan_args = list(notanoption = 1)),
+    "notanoption"
+  )
+  expect_error(
+    cor_calc(data = mantar_dummy_mis_cat, ordered = TRUE, missing_handling = "listwise",
+             lavaan_args = list(notanoption = 1)),
+    "notanoption"
+  )
+  expect_error(
+    cor_calc(data = mantar_dummy_mis_cat, ordered = TRUE, missing_handling = "stacked-mi",
+             nimp = 2, maxit = 1, lavaan_args = list(notanoption = 1)),
+    "notanoption"
+  )
+
+  expect_warning(
+    cor_calc(data = mantar_dummy_mis_cont, missing_handling = "two-step-em",
+             lavaan_args = list(output = "cor")),
+    "Ignoring `output` in `lavaan_args`",
+    fixed = TRUE
+  )
+})
+
+
 test_that("errors in cor_calc() work", {
   # Specification of ordered
   expect_error(
