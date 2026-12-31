@@ -213,6 +213,16 @@ checker <- function(called_from = NULL, ...) {
     }
   }
 
+  # mlVAR functions: names are used in the model formulas of mlVAR
+  if ("mlvar_names" %in% names(args) && is.character(args$mlvar_names)) {
+    invalid <- args$mlvar_names[make.names(args$mlvar_names) != args$mlvar_names]
+    if (length(invalid) > 0L) {
+      stop("mlVAR requires syntactically valid names for 'network_vars' and ",
+           "'idvar'. Please rename: ",
+           paste(sprintf("'%s'", invalid), collapse = ", "), ".", call. = FALSE)
+    }
+  }
+
   # mlvar_simulate(): number of beeps per person
   if ("nbeep" %in% names(args)) {
     if (!is.numeric(args$nbeep) ||

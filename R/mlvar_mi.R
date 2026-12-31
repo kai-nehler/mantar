@@ -212,7 +212,8 @@ mlvar_mi <- function(
           conf_level = conf_level,
           dfcom = dfcom,
           keep_imputations = keep_imputations,
-          keep_fits = keep_fits)
+          keep_fits = keep_fits,
+          mlvar_names = c(network_vars, idvar))
   if (nimp < 2) {
     stop("'nimp' must be at least 2 for pooling.", call. = FALSE)
   }
@@ -509,7 +510,8 @@ mlvar_fits <- function(
                         choices = c("default", "correlated", "orthogonal", "fixed", "unique"))
   contemporaneous <- match.arg(tolower(contemporaneous),
                                choices = c("default", "correlated", "orthogonal", "fixed", "unique"))
-  checker(keep_temporal_models = keep_temporal_models)
+  checker(keep_temporal_models = keep_temporal_models,
+          mlvar_names = c(network_vars, idvar))
 
   # scaleWithin = FALSE: pooling requires one common scale per variable
   # across imputations, which within-person standardization would violate.

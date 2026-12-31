@@ -61,6 +61,20 @@ test_that("errors in mlvar_mi() work", {
     "mlvar_mi() supports only AR = FALSE.",
     fixed = TRUE
   )
+
+  # This check comes after the check for the required packages
+  testthat::skip_if_not_installed("mice")
+  testthat::skip_if_not_installed("mlVAR")
+  testthat::skip_if_not_installed("lme4")
+
+  names(dat)[names(dat) == "B"] <- "my var"
+  names(dat)[names(dat) == "ID"] <- "my id"
+  expect_error(
+    mlvar_mi(dat, idvar = "my id", beepvar = "beep",
+             network_vars = c("A", "my var")),
+    "Please rename: 'my var', 'my id'.",
+    fixed = TRUE
+  )
 })
 
 
@@ -261,6 +275,12 @@ test_that("errors in mlvar_fits() work", {
     mlvar_fits(list(datasets = list()), network_vars = "A", idvar = "ID",
                AR = TRUE),
     "mlvar_fits() supports only AR = FALSE.",
+    fixed = TRUE
+  )
+
+  expect_error(
+    mlvar_fits(list(datasets = list()), network_vars = "my var", idvar = "ID"),
+    "Please rename: 'my var'.",
     fixed = TRUE
   )
 })
