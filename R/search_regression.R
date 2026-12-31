@@ -150,7 +150,7 @@
 regression_opt <- function(data = NULL, n = NULL, mat = NULL, dep_ind,
                            n_calc = "individual", ic_type = "bic", ordered = FALSE,
                            missing_handling = "two-step-em", nimp = 20, imp_method = NULL,
-                           maxit = 10, seed = NULL,
+                           maxit = 10, seed = NULL, verbose = FALSE,
                            mice_args = list(), lavaan_args = list()) {
 
   # Argument checks
@@ -188,8 +188,8 @@ regression_opt <- function(data = NULL, n = NULL, mat = NULL, dep_ind,
 
     cor_out <- cor_calc(data = data, ordered = ordered,
                         missing_handling = missing_handling, nimp = nimp, imp_method = imp_method,
-                        maxit = maxit, seed = seed, mice_args = mice_args,
-                        lavaan_args = lavaan_args)
+                        maxit = maxit, seed = seed, verbose = verbose,
+                        mice_args = mice_args, lavaan_args = lavaan_args)
     list2env(cor_out, envir = environment())
 
     if (is.null(n)){

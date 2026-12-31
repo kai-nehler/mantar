@@ -67,6 +67,10 @@
 #' @param seed Optional seed for the imputation when
 #' `missing_handling = "stacked-mi"`, passed to [mice::mice()]. Default is
 #' `NULL`, which means that no seed is set.
+#' @param verbose Logical; if `FALSE` (default), a short message and, in
+#' interactive sessions, a progress bar are shown during multiple imputation
+#' (the bar requires \pkg{progressr} and \pkg{mice} >= 3.20.0). If `TRUE`, the
+#' full iteration log of [mice::mice()] is printed instead.
 #' @param mice_args Named list with further arguments for [mice::mice()] when
 #' `missing_handling = "stacked-mi"` (e.g., `list(donors = 3)`). Arguments that
 #' are already set internally (e.g., `m` or `method`) are ignored with
@@ -161,7 +165,7 @@ cor_calc <- function(data, ordered = FALSE,
                      network_vars = NULL, auxiliary_vars = NULL,
                      missing_handling = "two-step-em",
                      nimp = 20, imp_method = NULL,
-                     maxit = 10, seed = NULL,
+                     maxit = 10, seed = NULL, verbose = FALSE,
                      mice_args = list(), lavaan_args = list()) {
 
   # Set variable names if not provided
@@ -178,6 +182,8 @@ cor_calc <- function(data, ordered = FALSE,
   # (network variables first, followed by auxiliary variables)
   data <- data[, c(network_vars, auxiliary_vars), drop = FALSE]
 
+  # Check verbose argument input
+  checker(verbose = verbose)
   # Match and validate missing handling method
   missing_handling <- match.arg(tolower(missing_handling),
                                 choices = c("two-step-em", "stacked-mi", "pairwise", "listwise"))
@@ -348,14 +354,19 @@ cor_calc <- function(data, ordered = FALSE,
 
       # Perform multiple imputation and stack the data
       fixed <- list(data = data, m = nimp, maxit = maxit,
-                    method = imp_method, printFlag = FALSE)
+                    method = imp_method, printFlag = verbose)
       # mice() expects seed = NA (not NULL) when no seed is set
       # so do not include seed = NULL in argument list
       if (!is.null(seed)) {
         fixed$seed <- seed
       }
       args <- merge_args(fixed = fixed, extra = mice_args, arg_name = "mice_args")
-      imputed_data <- suppressMessages(do.call(mice::mice, args))
+      imputed_data <- run_with_progress(
+        function() suppressMessages(do.call(mice::mice, args)),
+        msg = paste0("Imputing missing values (", nimp, " imputations, ",
+                     maxit, " iterations)"),
+        verbose = verbose
+      )
       stacked_data <- mice::complete(imputed_data, c(1:nimp))
       # convert variables imputed with "polr" back to their original numeric values
       stacked_data[polr_vars] <- Map(function(x, v) v[as.integer(x)],
@@ -542,4 +553,38 @@ run_lavcor <- function(fixed, lavaan_args) {
     )
   }
   res
+}
+
+
+#' @title Run a function with a start message and a progress bar
+#'
+#' @description
+#' Shows a message and runs `fun` with a progress bar if the package
+#' \pkg{progressr} is available. By default, \pkg{progressr} shows progress bars
+#' only in interactive sessions. Within `suppressMessages()`, neither the message
+#' nor the progress bar is shown.
+#'
+#' @param fun Function without arguments that signals its progress via
+#'   \pkg{progressr}.
+#' @param msg Message shown before `fun` is run.
+#' @param verbose Logical; if `TRUE`, `fun` is run without message and progress
+#'   bar, as it prints its own output.
+#'
+#' @returns The output of `fun`.
+#' @noRd
+run_with_progress <- function(fun, msg, verbose) {
+  if (verbose) return(fun())
+
+  message(msg)
+
+  # No progress bar if the message is suppressed by suppressMessages()
+  suppressed <- any(vapply(seq_len(sys.nframe()), function(i) {
+    identical(sys.function(i), suppressMessages)
+  }, logical(1)))
+
+  if (!suppressed && requireNamespace("progressr", quietly = TRUE)) {
+    progressr::with_progress(fun())
+  } else {
+    fun()
+  }
 }

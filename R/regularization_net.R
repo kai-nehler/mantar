@@ -299,7 +299,7 @@ regularization_net <- function(data = NULL, ns = NULL, mat = NULL,
                                ordered = FALSE,
                                missing_handling = "two-step-em",
                                nimp = 20, imp_method = NULL,
-                               maxit = 10, seed = NULL,
+                               maxit = 10, seed = NULL, verbose = FALSE,
                                mice_args = list(), lavaan_args = list(),
                                glassofast_args = list()) {
 
@@ -363,8 +363,8 @@ regularization_net <- function(data = NULL, ns = NULL, mat = NULL,
     cor_out <- cor_calc(data = data, network_vars = network_vars,
                         auxiliary_vars = auxiliary_vars, missing_handling = missing_handling,
                         ordered = ordered, nimp = nimp, imp_method = imp_method,
-                        maxit = maxit, seed = seed, mice_args = mice_args,
-                        lavaan_args = lavaan_args)
+                        maxit = maxit, seed = seed, verbose = verbose,
+                        mice_args = mice_args, lavaan_args = lavaan_args)
     list2env(cor_out, envir = environment())
     list2env(cor_out$args, envir = environment())
 

@@ -205,6 +205,28 @@ test_that("cor_calc() ignores lavaan_args that are set internally with a warning
 })
 
 
+test_that("cor_calc() shows a message or the iteration log of mice during the imputation", {
+  # Default: only the message
+  log <- capture.output(
+    expect_message(
+      cor_calc(data = mantar_dummy_mis_cont, missing_handling = "stacked-mi",
+               nimp = 2, maxit = 3),
+      "Imputing missing values (2 imputations, 3 iterations)",
+      fixed = TRUE
+    )
+  )
+  expect_length(log, 0)
+
+  # verbose = TRUE: only the iteration log
+  log <- capture.output(
+    expect_no_message(
+      cor_calc(data = mantar_dummy_mis_cont, missing_handling = "stacked-mi",
+               nimp = 2, maxit = 3, verbose = TRUE)
+    )
+  )
+  expect_true(any(grepl("iter", log)))
+})
+
 test_that("errors in cor_calc() work", {
   # Specification of ordered
   expect_error(
@@ -317,6 +339,13 @@ test_that("errors in cor_calc() work", {
              nimp = 2, maxit = 1, lavaan_args = list(notanoption = 1)),
     "notanoption"
   )
+
+  # Output during the imputation
+  expect_error(
+    cor_calc(data = mantar_dummy_mis_cont, verbose = "yes"),
+    "verbose must be TRUE or FALSE.",
+    fixed = TRUE
+  )
 })
 
 
@@ -364,4 +393,51 @@ test_that("errors in chosen_vars_handling() work", {
     "Unknown variable name(s) in 'auxiliary_vars': d",
     fixed = TRUE
   )
+})
+
+
+
+
+#### Tests for run_with_progress() ----
+
+test_that("run_with_progress() shows the message and returns the output of the function", {
+  expect_message(
+    res <- run_with_progress(function() 1 + 1, msg = "Computing", verbose = FALSE),
+    "Computing"
+  )
+  expect_equal(res, 2)
+
+  expect_no_message(
+    res <- run_with_progress(function() 1 + 1, msg = "Computing", verbose = TRUE)
+  )
+  expect_equal(res, 2)
+})
+
+test_that("run_with_progress() shows a progress bar unless the message is suppressed", {
+  testthat::skip_if_not_installed("progressr")
+
+  # Progress bars are only shown in interactive sessions by default
+  old <- options(progressr.enable = TRUE)
+  on.exit(options(old))
+
+  fun <- function() {
+    step <- progressr::progressor(steps = 2)
+    step()
+    step()
+    "done"
+  }
+
+  out <- capture.output(
+    res <- run_with_progress(fun, msg = "Computing", verbose = FALSE),
+    type = "message"
+  )
+  expect_equal(res, "done")
+  expect_true(any(grepl("100%", out)))
+
+  out <- capture.output(
+    res <- suppressMessages(run_with_progress(fun, msg = "Computing", verbose = FALSE)),
+    type = "message"
+  )
+  expect_equal(res, "done")
+  expect_length(out, 0)
 })
