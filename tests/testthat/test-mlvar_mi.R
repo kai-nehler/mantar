@@ -37,7 +37,7 @@ test_that("mlvar_mi() runs the complete workflow", {
       seed = 1901, mlvar_args = list(verbose = FALSE)
     ))
 
-    expect_s3_class(res, "mlvar_mi")
+    expect_s3_class(res, "mantar_mlvar_mi")
     expect_equal(res$output_scale, "raw")
     expect_equal(dim(res$results$Beta$mean), c(2, 2, 1))
     expect_false(anyNA(res$results$Beta$mean))

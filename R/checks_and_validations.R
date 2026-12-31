@@ -306,7 +306,7 @@ checker <- function(called_from = NULL, ...) {
   shrink_args <- c(
     "shrink_beta_fixed_factor",
     "shrink_beta_re_factor",
-    "shrink_contemporaneous_re_factor"
+    "shrink_theta_re_factor"
   )
   for (name in intersect(shrink_args, names(args))) {
     validate_proportion(args[[name]], name, inclusive = FALSE)

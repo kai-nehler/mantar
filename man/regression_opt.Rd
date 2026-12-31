@@ -194,3 +194,6 @@ result_mis$R2
 \references{
 \insertAllCited{}
 }
+\seealso{
+\link{mantar_cross_sectional_methods} for the print and summary methods.
+}

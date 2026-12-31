@@ -41,7 +41,10 @@ measurement occasion.}
 \item{beepvar}{Name of the column in \code{data} that contains the measurement
 occasions as non-negative whole numbers. Each combination of \code{idvar} and
 \code{beepvar} must occur only once. Consecutive values are treated as
-consecutive occasions for the lag-1 effects.}
+consecutive occasions for the lag-1 effects. A day variable (\code{dayvar} in
+\code{mlVAR::mlVAR()}) is currently not supported, so occasions must be
+numbered across days, and the last occasion of a day and the first
+occasion of the next day are treated as consecutive if their numbers are.}
 
 \item{network_vars}{Character vector with the names of the network
 variables. They must be numeric or ordered factors and are treated as
@@ -130,7 +133,7 @@ Arguments that are already set internally (e.g., \code{vars}, \code{idvar}, or
 \code{temporal}) are ignored with a warning.}
 }
 \value{
-An object of class \code{mlvar_mi}, which is a list with the elements:
+An object of class \code{mantar_mlvar_mi}, which is a list with the elements:
 \describe{
 \item{\code{call}}{The function call.}
 \item{\code{results}}{Pooled results in the structure of the \code{results}
@@ -144,6 +147,10 @@ parameter.}
 \item{\code{output_scale}}{Scale of the results.}
 \item{\code{scaled_fits}}{Logical; whether the variables were standardized in
 \code{mlVAR::mlVAR()}.}
+\item{\code{nperson}}{Number of persons.}
+\item{\code{nbeep}}{Number of planned measurement occasions per person.}
+\item{\code{args}}{List with the settings \code{nimp}, \code{imp_format}, \code{temporal},
+\code{contemporaneous}, and \code{conf_level}.}
 \item{\code{imputations}}{Output of \code{mlvar_impute()}; only if
 \code{keep_imputations = TRUE}.}
 \item{\code{fits}}{Output of \code{mlvar_fits()}; only if \code{keep_fits = TRUE}.}
@@ -196,4 +203,7 @@ be rescaled. They are only pooled if no rescaling is needed
 }
 \references{
 \insertAllCited{}
+}
+\seealso{
+\link{mantar_mlvar_methods} for the print, summary, and plot methods.
 }

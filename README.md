@@ -116,4 +116,4 @@ The package vignette (`vignette("mantar")`) provides:
 - examples for both estimation approaches
 
 An overview of the print, summary, and plot methods is available via
-`?mantar_methods`.
+`?mantar_cross_sectional_methods`.

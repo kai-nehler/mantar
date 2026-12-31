@@ -115,6 +115,8 @@
 #' model complexity - but may still be preferred in such cases due to its much
 #' faster runtime.
 #'
+#' @seealso [mantar_cross_sectional_methods] for the print and summary methods.
+#'
 #' @references
 #' \insertAllCited{}
 #'

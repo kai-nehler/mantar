@@ -374,3 +374,7 @@ result$pcor
 \references{
 \insertAllCited{}
 }
+\seealso{
+\link{mantar_cross_sectional_methods} for the print, summary, and plot
+methods.
+}

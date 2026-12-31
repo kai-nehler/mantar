@@ -106,6 +106,9 @@
 #'
 #' @import Rdpack
 #'
+#' @seealso [mantar_cross_sectional_methods] for the print, summary, and plot
+#' methods.
+#'
 #' @references
 #' \insertAllCited{}
 #'

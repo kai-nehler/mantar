@@ -1,9 +1,9 @@
-#' @title Methods for mantar Objects
+#' @title Methods for Cross-Sectional Networks and Regressions
 #'
-#' @name mantar_methods
+#' @name mantar_cross_sectional_methods
 #'
 #' @description
-#' Print, summary, and plot methods for networks estimated with
+#' Print, summary, and plot methods for cross-sectional networks estimated with
 #' [neighborhood_net()] or [regularization_net()] and for regressions
 #' estimated with [regression_opt()].
 #'
@@ -12,6 +12,8 @@
 #' `summary()`.
 #' @param object An object of class `mantar_neighborhood`,
 #' `mantar_regularization`, or `mantar_regression`.
+#' @param digits Number of decimal places shown by `print()` for networks. If
+#'   `NULL` (default), the values are not rounded.
 #' @param layout Layout passed to [qgraph::qgraph()]. Defaults to `"spring"`.
 #' @param ... Further arguments passed to [qgraph::qgraph()] for `plot()`;
 #' not used otherwise.
@@ -44,14 +46,18 @@
 #'   plot(result)
 #' }
 #'
+#' @seealso [mantar_mlvar_methods] for the methods for [mlvar_mi()].
+#'
 #' @export
-print.mantar_network <- function(x, ...) {
-  print(x$pcor)
+print.mantar_network <- function(x, digits = NULL, ...) {
+  pcor <- x$pcor
+  if (!is.null(digits)) pcor <- round(pcor, digits)
+  print(pcor)
 
   invisible(x)
 }
 
-#' @rdname mantar_methods
+#' @rdname mantar_cross_sectional_methods
 #' @export
 summary.mantar_neighborhood <- function(object, ...) {
   stopifnot(inherits(object, "mantar_neighborhood"))
@@ -70,7 +76,7 @@ summary.mantar_neighborhood <- function(object, ...) {
   return(result)
 }
 
-#' @rdname mantar_methods
+#' @rdname mantar_cross_sectional_methods
 #' @export
 print.summary.mantar_neighborhood <- function(x, ...) {
   cat(sprintf("The density of the estimated network is %.3f\n\n", x$density))
@@ -101,7 +107,7 @@ print.summary.mantar_neighborhood <- function(x, ...) {
   invisible(x)
 }
 
-#' @rdname mantar_methods
+#' @rdname mantar_cross_sectional_methods
 #' @export
 summary.mantar_regularization <- function(object, ...) {
   stopifnot(inherits(object, "mantar_regularization"))
@@ -120,7 +126,7 @@ summary.mantar_regularization <- function(object, ...) {
   return(result)
 }
 
-#' @rdname mantar_methods
+#' @rdname mantar_cross_sectional_methods
 #' @export
 print.summary.mantar_regularization <- function(x, ...) {
   cat(sprintf("The density of the estimated network is %.3f\n\n", x$density))
@@ -153,7 +159,7 @@ print.summary.mantar_regularization <- function(x, ...) {
   invisible(x)
 }
 
-#' @rdname mantar_methods
+#' @rdname mantar_cross_sectional_methods
 #' @export
 plot.mantar_network <- function(x, layout = "spring", ...) {
   if (!requireNamespace("qgraph", quietly = TRUE)) {
@@ -167,7 +173,7 @@ plot.mantar_network <- function(x, layout = "spring", ...) {
   qgraph::qgraph(x$pcor, layout = layout, ...)
 }
 
-#' @rdname mantar_methods
+#' @rdname mantar_cross_sectional_methods
 #' @export
 print.mantar_regression <- function(x, ...) {
   print(x$regression)
@@ -175,7 +181,7 @@ print.mantar_regression <- function(x, ...) {
   invisible(x)
 }
 
-#' @rdname mantar_methods
+#' @rdname mantar_cross_sectional_methods
 #' @export
 summary.mantar_regression <- function(object, ...) {
   stopifnot(inherits(object, "mantar_regression"))
@@ -191,7 +197,7 @@ summary.mantar_regression <- function(object, ...) {
   return(result)
 }
 
-#' @rdname mantar_methods
+#' @rdname mantar_cross_sectional_methods
 #' @export
 print.summary.mantar_regression <- function(x, ...) {
   cat("Regression results:\n")

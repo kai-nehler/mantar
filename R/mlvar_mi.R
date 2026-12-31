@@ -12,7 +12,10 @@
 #' @param beepvar Name of the column in `data` that contains the measurement
 #'   occasions as non-negative whole numbers. Each combination of `idvar` and
 #'   `beepvar` must occur only once. Consecutive values are treated as
-#'   consecutive occasions for the lag-1 effects.
+#'   consecutive occasions for the lag-1 effects. A day variable (`dayvar` in
+#'   `mlVAR::mlVAR()`) is currently not supported, so occasions must be
+#'   numbered across days, and the last occasion of a day and the first
+#'   occasion of the next day are treated as consecutive if their numbers are.
 #' @param network_vars Character vector with the names of the network
 #'   variables. They must be numeric or ordered factors and are treated as
 #'   continuous.
@@ -79,7 +82,7 @@
 #'   Arguments that are already set internally (e.g., `vars`, `idvar`, or
 #'   `temporal`) are ignored with a warning.
 #'
-#' @returns An object of class `mlvar_mi`, which is a list with the elements:
+#' @returns An object of class `mantar_mlvar_mi`, which is a list with the elements:
 #' \describe{
 #'   \item{`call`}{The function call.}
 #'   \item{`results`}{Pooled results in the structure of the `results`
@@ -93,6 +96,10 @@
 #'   \item{`output_scale`}{Scale of the results.}
 #'   \item{`scaled_fits`}{Logical; whether the variables were standardized in
 #'   `mlVAR::mlVAR()`.}
+#'   \item{`nperson`}{Number of persons.}
+#'   \item{`nbeep`}{Number of planned measurement occasions per person.}
+#'   \item{`args`}{List with the settings `nimp`, `imp_format`, `temporal`,
+#'   `contemporaneous`, and `conf_level`.}
 #'   \item{`imputations`}{Output of `mlvar_impute()`; only if
 #'   `keep_imputations = TRUE`.}
 #'   \item{`fits`}{Output of `mlvar_fits()`; only if `keep_fits = TRUE`.}
@@ -136,6 +143,9 @@
 #' be rescaled. They are only pooled if no rescaling is needed
 #' (`output_scale = "fitted"`, or `output_scale = "raw"` with
 #' `scale = FALSE`); otherwise, they are returned as `NA`.
+#'
+#' @seealso [mantar_mlvar_methods] for the print, summary, and plot methods.
+#'
 #'
 #' @references
 #' \insertAllCited{}
@@ -252,7 +262,16 @@ mlvar_mi <- function(
     call = match.call(),
     results = pooled$results,
     output_scale = pooled$output_scale,
-    scaled_fits = pooled$scaled_fits
+    scaled_fits = pooled$scaled_fits,
+    nperson = length(unique(data[[idvar]])),
+    nbeep = length(imputations$planned_beeps),
+    args = list(
+      nimp = nimp,
+      imp_format = imp_format,
+      temporal = temporal,
+      contemporaneous = contemporaneous,
+      conf_level = conf_level
+    )
   )
 
   if (keep_imputations) {
@@ -263,7 +282,7 @@ mlvar_mi <- function(
     out$fits <- fits
   }
 
-  class(out) <- "mlvar_mi"
+  class(out) <- "mantar_mlvar_mi"
   out
 }
 

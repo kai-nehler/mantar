@@ -246,6 +246,9 @@
 #' for model selection (`likelihood = "obs_based"`) is computed for the network
 #' variables only.
 #'
+#' @seealso [mantar_cross_sectional_methods] for the print, summary, and plot
+#' methods.
+#'
 #' @references
 #' \insertAllCited{}
 #'

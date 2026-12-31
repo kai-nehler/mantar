@@ -27,7 +27,10 @@ mlvar_fits(
 \item{beepvar}{Name of the column in \code{data} that contains the measurement
 occasions as non-negative whole numbers. Each combination of \code{idvar} and
 \code{beepvar} must occur only once. Consecutive values are treated as
-consecutive occasions for the lag-1 effects.}
+consecutive occasions for the lag-1 effects. A day variable (\code{dayvar} in
+\code{mlVAR::mlVAR()}) is currently not supported, so occasions must be
+numbered across days, and the last occasion of a day and the first
+occasion of the next day are treated as consecutive if their numbers are.}
 
 \item{network_vars}{Character vector with the names of the network
 variables. They must be numeric or ordered factors and are treated as
