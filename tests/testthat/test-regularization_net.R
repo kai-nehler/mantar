@@ -384,7 +384,7 @@ test_that("regularization_net() informs which input is used for obs_based likeli
   )
 })
 
-test_that("regularization_net() passes the imputation and lavaan arguments to cor_calc()", {
+test_that("regularization_net() passes the imputation arguments to cor_calc()", {
   res <- regularization_net(
     data = mantar_dummy_mis_cont, missing_handling = "stacked-mi",
     nimp = 2, maxit = 2, seed = 1901, mice_args = list(donors = 1)
@@ -395,16 +395,6 @@ test_that("regularization_net() passes the imputation and lavaan arguments to co
   )
   expect_equal(mice::complete(res$imputed_data, "all"),
                mice::complete(cor_res$imputed_data, "all"))
-
-  expect_error(
-    regularization_net(data = mantar_dummy_mis_cont, lavaan_args = list(notanoption = 1)),
-    "notanoption"
-  )
-  # Misspelled arguments are no longer ignored silently
-  expect_error(
-    regularization_net(data = mantar_dummy_full_cont, maxitt = 5),
-    "unused argument"
-  )
 })
 
 test_that("regularization_net() passes glassofast_args to glassoFast", {
@@ -423,11 +413,6 @@ test_that("regularization_net() passes glassofast_args to glassoFast", {
   expect_match(warns, "Ignoring `rho` in `glassofast_args`", fixed = TRUE)
   expect_equal(res_rho$pcor, res$pcor)
 
-  expect_error(
-    regularization_net(data = mantar_dummy_full_cont, n_lambda = 5,
-                       glassofast_args = list(not_an_argument = 1)),
-    "unused argument"
-  )
 })
 
 
@@ -554,6 +539,25 @@ test_that("errors in regularization_net() work", {
     ),
     "'network_vars' and 'auxiliary_vars' must not contain overlapping variables.",
     fixed = TRUE
+  )
+
+
+  # Unknown lavaan options and misspelled arguments
+  expect_error(
+    regularization_net(data = mantar_dummy_mis_cont, lavaan_args = list(notanoption = 1)),
+    "notanoption"
+  )
+
+  expect_error(
+    regularization_net(data = mantar_dummy_full_cont, maxitt = 5),
+    "unused argument"
+  )
+
+  # Unknown glassoFast arguments
+  expect_error(
+    regularization_net(data = mantar_dummy_full_cont, n_lambda = 5,
+                       glassofast_args = list(not_an_argument = 1)),
+    "unused argument"
   )
 })
 

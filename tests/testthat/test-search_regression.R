@@ -113,7 +113,7 @@ test_that("regression_opt() informs which input is used if mat and data are prov
   )
 })
 
-test_that("regression_opt() passes the imputation and lavaan arguments to cor_calc()", {
+test_that("regression_opt() passes the imputation arguments to cor_calc()", {
   res <- regression_opt(
     data = mantar_dummy_mis_cont, dep_ind = 1, missing_handling = "stacked-mi",
     nimp = 2, maxit = 2, seed = 1901, mice_args = list(donors = 1)
@@ -125,16 +125,6 @@ test_that("regression_opt() passes the imputation and lavaan arguments to cor_ca
   res_mat <- regression_opt(mat = cor_res$mat, n = res$n, dep_ind = 1)
   expect_equal(res$regression, res_mat$regression)
 
-  expect_error(
-    regression_opt(data = mantar_dummy_mis_cont, dep_ind = 1,
-                   lavaan_args = list(notanoption = 1)),
-    "notanoption"
-  )
-  # Misspelled arguments are no longer ignored silently
-  expect_error(
-    regression_opt(data = mantar_dummy_full_cont, dep_ind = 1, maxitt = 5),
-    "unused argument"
-  )
 })
 
 
@@ -191,6 +181,19 @@ test_that("errors in regression_opt() work", {
                    n = 100, ic_type = "bic"),
     "'mat' must be a symmetric matrix.",
     fixed = TRUE
+  )
+
+
+  # Unknown lavaan options and misspelled arguments
+  expect_error(
+    regression_opt(data = mantar_dummy_mis_cont, dep_ind = 1,
+                   lavaan_args = list(notanoption = 1)),
+    "notanoption"
+  )
+
+  expect_error(
+    regression_opt(data = mantar_dummy_full_cont, dep_ind = 1, maxitt = 5),
+    "unused argument"
   )
 })
 

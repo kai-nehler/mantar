@@ -194,29 +194,7 @@ test_that("cor_calc() ignores mice_args that are set internally with a warning",
   expect_equal(res$imputed_data$m, 2)
 })
 
-test_that("cor_calc() passes lavaan_args to lavaan", {
-  # Two-step EM
-  expect_error(
-    cor_calc(data = mantar_dummy_mis_cont, missing_handling = "two-step-em",
-             lavaan_args = list(notanoption = 1)),
-    "notanoption"
-  )
-  # Polychoric correlations: complete data, listwise deletion and stacked MI
-  expect_error(
-    cor_calc(data = mantar_dummy_full_cat, ordered = TRUE,
-             lavaan_args = list(notanoption = 1)),
-    "notanoption"
-  )
-  expect_error(
-    cor_calc(data = mantar_dummy_mis_cat, ordered = TRUE, missing_handling = "listwise",
-             lavaan_args = list(notanoption = 1)),
-    "notanoption"
-  )
-  expect_error(
-    cor_calc(data = mantar_dummy_mis_cat, ordered = TRUE, missing_handling = "stacked-mi",
-             nimp = 2, maxit = 1, lavaan_args = list(notanoption = 1)),
-    "notanoption"
-  )
+test_that("cor_calc() ignores lavaan_args that are set internally with a warning", {
 
   expect_warning(
     cor_calc(data = mantar_dummy_mis_cont, missing_handling = "two-step-em",
@@ -313,6 +291,31 @@ test_that("errors in cor_calc() work", {
              imp_method = "pmm"),
     "'imp_method' must be NULL or contain one entry per variable in 'network_vars' and 'auxiliary_vars' (p = 8).",
     fixed = TRUE
+  )
+
+
+  # Unknown lavaan options: two-step EM
+  expect_error(
+    cor_calc(data = mantar_dummy_mis_cont, missing_handling = "two-step-em",
+             lavaan_args = list(notanoption = 1)),
+    "notanoption"
+  )
+  # Unknown lavaan options: polychoric correlations with complete data,
+  # listwise deletion and stacked MI
+  expect_error(
+    cor_calc(data = mantar_dummy_full_cat, ordered = TRUE,
+             lavaan_args = list(notanoption = 1)),
+    "notanoption"
+  )
+  expect_error(
+    cor_calc(data = mantar_dummy_mis_cat, ordered = TRUE, missing_handling = "listwise",
+             lavaan_args = list(notanoption = 1)),
+    "notanoption"
+  )
+  expect_error(
+    cor_calc(data = mantar_dummy_mis_cat, ordered = TRUE, missing_handling = "stacked-mi",
+             nimp = 2, maxit = 1, lavaan_args = list(notanoption = 1)),
+    "notanoption"
   )
 })
 
