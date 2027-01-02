@@ -319,7 +319,7 @@ mlvar_mi <- function(
 #'   \item{`nimp`}{Number of imputations.}
 #'   \item{`imp_format`}{Imputation approach.}
 #'   \item{`imp_method`, `predictor_matrix`}{Imputation methods and predictor
-#'   matrix used by `mice::mice()` (with internal column names).}
+#'   matrix used by `mice::mice()` (with syntactically valid column names).}
 #'   \item{`planned_beeps`}{Planned measurement occasions.}
 #'   \item{`window`}{Size of the time window; `NULL` for
 #'   `imp_format = "long"`.}
@@ -659,11 +659,19 @@ mlvar_to_wide <- function(data, idvar, beepvar, network_vars,
   n_person <- length(ids)
   n_beep <- length(planned_beeps)
 
+  # Column names in the wide data. They must be syntactic and unique, because
+  # mice builds formulas from column names.
+  columns <- make.names(
+    c(paste0(rep(network_vars, each = n_beep), "_beep",
+             rep(planned_beeps, times = length(network_vars))),
+      auxiliary_vars),
+    unique = TRUE
+  )
+  n_network_cols <- length(network_vars) * n_beep
+
   # Layout: which wide column holds which variable at which occasion.
-  # They must be syntactic, because mice builds formulas from column names.
   layout <- data.frame(
-    column = paste0(".mlvar_v", rep(seq_along(network_vars), each = n_beep),
-                    "_beep", rep(planned_beeps, times = length(network_vars))),
+    column = columns[seq_len(n_network_cols)],
     var = rep(network_vars, each = n_beep),
     beep = rep(planned_beeps, times = length(network_vars)),
     position = rep(seq_len(n_beep), times = length(network_vars)),
@@ -680,12 +688,7 @@ mlvar_to_wide <- function(data, idvar, beepvar, network_vars,
   wide <- as.data.frame(wide)
 
   # Time-invariant auxiliary variables: first observed value per person.
-  # Internal names, because mice fails for non-syntactic column names.
-  auxiliary_cols <- if (length(auxiliary_vars) > 0L) {
-    paste0(".mlvar_aux", seq_along(auxiliary_vars))
-  } else {
-    NULL
-  }
+  auxiliary_cols <- columns[-seq_len(n_network_cols)]
   for (j in seq_along(auxiliary_vars)) {
     a <- data[[auxiliary_vars[j]]]
     observed <- !is.na(a)
@@ -815,14 +818,11 @@ mlvar_complete_grid <- function(data, idvar, beepvar, network_vars,
   row_index <- match(data[[idvar]], ids)
   grid_row <- (row_index - 1L) * n_beep + match(beeps, planned_beeps)
 
-  # Internal column names: mice builds formulas from column names, which
-  # fails for names that are not syntactic (e.g. containing spaces)
-  network_cols <- paste0(".mlvar_v", seq_along(network_vars))
-  auxiliary_cols <- if (length(auxiliary_vars) > 0L) {
-    paste0(".mlvar_aux", seq_along(auxiliary_vars))
-  } else {
-    NULL
-  }
+  # Column names must be syntactic and unique, because mice builds formulas
+  # from column names (e.g., names containing spaces are adjusted)
+  columns <- make.names(c(network_vars, auxiliary_vars), unique = TRUE)
+  network_cols <- columns[seq_along(network_vars)]
+  auxiliary_cols <- columns[-seq_along(network_vars)]
 
   for (j in seq_along(network_vars)) {
     grid[[network_cols[j]]] <- NA_real_
@@ -871,7 +871,8 @@ mlvar_complete_grid <- function(data, idvar, beepvar, network_vars,
 mlvar_2l_setup <- function(shape, random_lag_slopes = FALSE) {
   data <- shape$grid
   network_vars <- shape$network_cols
-  lag_vars <- paste0(".mlvar_v", seq_along(network_vars), "_lag1")
+  # make.unique() avoids clashes with existing columns (e.g., a variable "A_lag1")
+  lag_vars <- make.unique(c(names(data), paste0(network_vars, "_lag1")))[-seq_along(data)]
 
   # Initial lags from the observed values (recomputed during imputation)
   for (j in seq_along(network_vars)) {

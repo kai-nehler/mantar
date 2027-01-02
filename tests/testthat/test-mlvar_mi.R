@@ -159,9 +159,9 @@ test_that("mlvar_impute() works in long format with passive lags", {
 
   # The lags are the (imputed) previous values; person mean at the first beep
   internal <- mice::complete(imp$mids, 1)
-  expected_lag <- stats::ave(internal$.mlvar_v1, internal$.mlvar_id,
+  expected_lag <- stats::ave(internal$A, internal$.mlvar_id,
                              FUN = function(z) c(mean(z), z[-length(z)]))
-  expect_equal(internal$.mlvar_v1_lag1, expected_lag)
+  expect_equal(internal$A_lag1, expected_lag)
 })
 
 test_that("mlvar_impute() ignores imp_method in long format with a warning", {
@@ -424,9 +424,9 @@ test_that("mlvar_complete_grid() adds missing beeps as rows", {
   expect_equal(nrow(grid), 20 * 6)
   # Multilevel imputation methods require an integer cluster variable
   expect_true(is.integer(grid$.mlvar_id))
-  expect_true(is.na(grid$.mlvar_v1[grid$.mlvar_id == 1 & grid$.mlvar_beep == 4]))
-  expect_true(all(is.na(grid$.mlvar_v1[grid$.mlvar_beep == 6])))
-  expect_equal(grid$.mlvar_aux1[grid$.mlvar_id == 1], rep(dat$age[1], 6))
+  expect_true(is.na(grid$A[grid$.mlvar_id == 1 & grid$.mlvar_beep == 4]))
+  expect_true(all(is.na(grid$A[grid$.mlvar_beep == 6])))
+  expect_equal(grid$age[grid$.mlvar_id == 1], rep(dat$age[1], 6))
 })
 
 test_that("mlvar_complete_grid() adds beeps that are missing for all persons", {
@@ -436,7 +436,7 @@ test_that("mlvar_complete_grid() adds beeps that are missing for all persons", {
   shape <- mlvar_complete_grid(dat, "ID", "beep", c("A", "B"))
 
   expect_equal(shape$planned_beeps, 1:5)
-  expect_true(all(is.na(shape$grid$.mlvar_v1[shape$grid$.mlvar_beep == 3])))
+  expect_true(all(is.na(shape$grid$A[shape$grid$.mlvar_beep == 3])))
 })
 
 #### Tests for mlvar_2l_setup() ----
@@ -447,16 +447,16 @@ test_that("mlvar_2l_setup() builds the FCS-2L imputation model", {
   setup <- mlvar_2l_setup(shape)
   pred <- setup$predictor_matrix
 
-  expect_equal(unname(setup$method[c(".mlvar_v1", ".mlvar_v2")]), c("2l.pan", "2l.pan"))
+  expect_equal(unname(setup$method[c("A", "B")]), c("2l.pan", "2l.pan"))
   # Lags are passive variables, recomputed in every row and iteration
   expect_true(all(startsWith(setup$method[setup$lag_vars], "~ I(")))
   expect_true(all(setup$where[, setup$lag_vars]))
 
   # Person as cluster (-2), other variable, both lags and auxiliary as fixed effects
-  expect_equal(unname(pred[".mlvar_v1", c(".mlvar_id", ".mlvar_v2", ".mlvar_v1_lag1",
-                                          ".mlvar_v2_lag1", ".mlvar_aux1")]),
+  expect_equal(unname(pred["A", c(".mlvar_id", "B", "A_lag1",
+                                          "B_lag1", "age")]),
                c(-2, 1, 1, 1, 1))
-  expect_equal(unname(pred[".mlvar_v1", ".mlvar_v1"]), 0)
+  expect_equal(unname(pred["A", "A"]), 0)
 })
 
 test_that("mlvar_2l_setup() uses random slopes for the lags if requested", {
@@ -464,7 +464,17 @@ test_that("mlvar_2l_setup() uses random slopes for the lags if requested", {
   shape <- mlvar_complete_grid(dat, "ID", "beep", c("A", "B"))
   setup <- mlvar_2l_setup(shape, random_lag_slopes = TRUE)
 
-  expect_equal(unname(setup$predictor_matrix[".mlvar_v1", setup$lag_vars]), c(2, 2))
+  expect_equal(unname(setup$predictor_matrix["A", setup$lag_vars]), c(2, 2))
+})
+
+test_that("mlvar_2l_setup() keeps the lags separate from variables with the same name", {
+  dat <- make_esm_data()
+  names(dat)[names(dat) == "B"] <- "A_lag1"
+  shape <- mlvar_complete_grid(dat, "ID", "beep", c("A", "A_lag1"))
+  setup <- mlvar_2l_setup(shape)
+
+  expect_false(any(duplicated(names(setup$data))))
+  expect_equal(setup$data$A_lag1, shape$grid$A_lag1)
 })
 
 

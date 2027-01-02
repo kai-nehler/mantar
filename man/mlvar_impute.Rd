@@ -97,7 +97,7 @@ the network variables, and the auxiliary variables.}
 \item{\code{nimp}}{Number of imputations.}
 \item{\code{imp_format}}{Imputation approach.}
 \item{\code{imp_method}, \code{predictor_matrix}}{Imputation methods and predictor
-matrix used by \code{mice::mice()} (with internal column names).}
+matrix used by \code{mice::mice()} (with syntactically valid column names).}
 \item{\code{planned_beeps}}{Planned measurement occasions.}
 \item{\code{window}}{Size of the time window; \code{NULL} for
 \code{imp_format = "long"}.}
