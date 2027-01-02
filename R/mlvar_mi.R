@@ -30,14 +30,19 @@
 #'   used. For `imp_format = "long"`, the network variables are always imputed
 #'   with `"2l.pan"`, and a supplied `imp_method` is ignored with a warning.
 #' @param auxiliary_vars Optional character vector with the names of
-#'   time-invariant auxiliary variables (e.g., age). They are used as
-#'   predictors in the imputation model but are not part of the network. They
-#'   must be observed for every person and constant within persons.
+#'   time-invariant auxiliary variables (e.g., age). They can be numeric or
+#'   categorical (factor or character). They are used as predictors in the
+#'   imputation model but are not part of the network. They must be constant
+#'   within persons, with at least one observed value per person.
 #'   Defaults to `NULL`.
 #' @param planned_beeps Optional vector with all planned measurement occasions
-#'   (values of `beepvar`). Planned occasions without a row in `data` are added
-#'   and imputed. If `NULL` (default), all whole numbers from the smallest to
-#'   the largest observed value of `beepvar` are used.
+#'   (values of `beepvar`), which must not contain gaps (e.g., `1:50`). Planned
+#'   occasions without a row in `data` are added and imputed. If `NULL`
+#'   (default), all whole numbers from the smallest to the largest observed
+#'   value of `beepvar` are used. The occasions apply to all persons, so
+#'   shorter series are filled up. For `imp_format = "wide"`, occasions with
+#'   missing values need at least two different observed values per network
+#'   variable.
 #' @param window Only used for `imp_format = "wide"`. Number of preceding and
 #'   following occasions whose values are used as predictors in the
 #'   imputation model. Defaults to `1`.
@@ -52,8 +57,8 @@
 #' @param temporal,contemporaneous Character strings specifying the random
 #'   effects of the temporal and contemporaneous networks, passed to
 #'   `mlVAR::mlVAR()`. One of `"default"` (default), `"correlated"`,
-#'   `"orthogonal"`, `"fixed"`, or `"unique"`. See the documentation of
-#'   `mlVAR::mlVAR()`.
+#'   `"orthogonal"`, `"fixed"`, or, only for `contemporaneous`, `"unique"`.
+#'   See the documentation of `mlVAR::mlVAR()`.
 #' @param scale Logical; whether `mlVAR::mlVAR()` standardizes the variables
 #'   before estimation. Defaults to `FALSE`.
 #' @param output_scale Character string specifying the scale of the pooled
@@ -174,7 +179,7 @@ mlvar_mi <- function(
     estimator = "lmer",
     AR = FALSE,
     temporal = c(
-      "default", "correlated", "orthogonal", "fixed", "unique"
+      "default", "correlated", "orthogonal", "fixed"
     ),
     contemporaneous = c(
       "default", "correlated", "orthogonal", "fixed", "unique"
@@ -211,7 +216,7 @@ mlvar_mi <- function(
   imp_format <- match.arg(tolower(imp_format), choices = c("long", "wide"))
   output_scale <- match.arg(tolower(output_scale), choices = c("standardized", "raw", "fitted"))
   temporal <- match.arg(tolower(temporal),
-                        choices = c("default", "correlated", "orthogonal", "fixed", "unique"))
+                        choices = c("default", "correlated", "orthogonal", "fixed"))
   contemporaneous <- match.arg(tolower(contemporaneous),
                                choices = c("default", "correlated", "orthogonal", "fixed", "unique"))
 
@@ -379,6 +384,11 @@ mlvar_impute <- function(
     called_from = "after_network_vars_check"
   )
 
+  # Store character variables (only possible for auxiliary variables) as factors,
+  # otherwise mice treats them as constant and silently drops them as predictors
+  chr_vars <- auxiliary_vars[vapply(data[auxiliary_vars], is.character, logical(1))]
+  data[chr_vars] <- lapply(data[chr_vars], factor)
+
   if (imp_format == "wide") {
     checker(window = window)
 
@@ -392,6 +402,20 @@ mlvar_impute <- function(
       auxiliary_vars = auxiliary_vars,
       planned_beeps = planned_beeps
     )
+
+    # mice does not impute columns without variation in the observed values
+    not_imputable <- vapply(shape$wide[shape$layout$column], function(x) {
+      anyNA(x) && length(unique(x[!is.na(x)])) < 2L
+    }, logical(1))
+    if (any(not_imputable)) {
+      stop("imp_format = 'wide' cannot impute occasions at which a network ",
+           "variable has fewer than two different observed values. Affected ",
+           "occasion(s): ",
+           paste(unique(shape$layout$beep[not_imputable]), collapse = ", "),
+           ". Use imp_format = 'long' instead.", call. = FALSE)
+    }
+
+
     fixed <- list(
       data = shape$wide,
       method = if (is.null(imp_method)) "norm" else imp_method,
@@ -502,7 +526,7 @@ mlvar_fits <- function(
     estimator = "lmer",
     AR = FALSE,
     temporal = c(
-      "default", "correlated", "orthogonal", "fixed", "unique"
+      "default", "correlated", "orthogonal", "fixed"
     ),
     contemporaneous = c(
       "default", "correlated", "orthogonal", "fixed", "unique"
@@ -525,7 +549,7 @@ mlvar_fits <- function(
   }
 
   temporal <- match.arg(tolower(temporal),
-                        choices = c("default", "correlated", "orthogonal", "fixed", "unique"))
+                        choices = c("default", "correlated", "orthogonal", "fixed"))
   contemporaneous <- match.arg(tolower(contemporaneous),
                                choices = c("default", "correlated", "orthogonal", "fixed", "unique"))
   checker(keep_temporal_models = keep_temporal_models,

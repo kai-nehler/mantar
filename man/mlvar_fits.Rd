@@ -12,7 +12,7 @@ mlvar_fits(
   lags = 1,
   estimator = "lmer",
   AR = FALSE,
-  temporal = c("default", "correlated", "orthogonal", "fixed", "unique"),
+  temporal = c("default", "correlated", "orthogonal", "fixed"),
   contemporaneous = c("default", "correlated", "orthogonal", "fixed", "unique"),
   scale = FALSE,
   keep_temporal_models = FALSE,
@@ -51,8 +51,8 @@ is supported.}
 \item{temporal, contemporaneous}{Character strings specifying the random
 effects of the temporal and contemporaneous networks, passed to
 \code{mlVAR::mlVAR()}. One of \code{"default"} (default), \code{"correlated"},
-\code{"orthogonal"}, \code{"fixed"}, or \code{"unique"}. See the documentation of
-\code{mlVAR::mlVAR()}.}
+\code{"orthogonal"}, \code{"fixed"}, or, only for \code{contemporaneous}, \code{"unique"}.
+See the documentation of \code{mlVAR::mlVAR()}.}
 
 \item{scale}{Logical; whether \code{mlVAR::mlVAR()} standardizes the variables
 before estimation. Defaults to \code{FALSE}.}

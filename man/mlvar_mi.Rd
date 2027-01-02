@@ -20,7 +20,7 @@ mlvar_mi(
   seed = NULL,
   estimator = "lmer",
   AR = FALSE,
-  temporal = c("default", "correlated", "orthogonal", "fixed", "unique"),
+  temporal = c("default", "correlated", "orthogonal", "fixed"),
   contemporaneous = c("default", "correlated", "orthogonal", "fixed", "unique"),
   scale = FALSE,
   output_scale = c("standardized", "raw", "fitted"),
@@ -66,15 +66,20 @@ used. For \code{imp_format = "long"}, the network variables are always imputed
 with \code{"2l.pan"}, and a supplied \code{imp_method} is ignored with a warning.}
 
 \item{auxiliary_vars}{Optional character vector with the names of
-time-invariant auxiliary variables (e.g., age). They are used as
-predictors in the imputation model but are not part of the network. They
-must be observed for every person and constant within persons.
+time-invariant auxiliary variables (e.g., age). They can be numeric or
+categorical (factor or character). They are used as predictors in the
+imputation model but are not part of the network. They must be constant
+within persons, with at least one observed value per person.
 Defaults to \code{NULL}.}
 
 \item{planned_beeps}{Optional vector with all planned measurement occasions
-(values of \code{beepvar}). Planned occasions without a row in \code{data} are added
-and imputed. If \code{NULL} (default), all whole numbers from the smallest to
-the largest observed value of \code{beepvar} are used.}
+(values of \code{beepvar}), which must not contain gaps (e.g., \code{1:50}). Planned
+occasions without a row in \code{data} are added and imputed. If \code{NULL}
+(default), all whole numbers from the smallest to the largest observed
+value of \code{beepvar} are used. The occasions apply to all persons, so
+shorter series are filled up. For \code{imp_format = "wide"}, occasions with
+missing values need at least two different observed values per network
+variable.}
 
 \item{window}{Only used for \code{imp_format = "wide"}. Number of preceding and
 following occasions whose values are used as predictors in the
@@ -95,8 +100,8 @@ is supported.}
 \item{temporal, contemporaneous}{Character strings specifying the random
 effects of the temporal and contemporaneous networks, passed to
 \code{mlVAR::mlVAR()}. One of \code{"default"} (default), \code{"correlated"},
-\code{"orthogonal"}, \code{"fixed"}, or \code{"unique"}. See the documentation of
-\code{mlVAR::mlVAR()}.}
+\code{"orthogonal"}, \code{"fixed"}, or, only for \code{contemporaneous}, \code{"unique"}.
+See the documentation of \code{mlVAR::mlVAR()}.}
 
 \item{scale}{Logical; whether \code{mlVAR::mlVAR()} standardizes the variables
 before estimation. Defaults to \code{FALSE}.}

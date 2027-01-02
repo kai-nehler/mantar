@@ -372,6 +372,10 @@ checker <- function(called_from = NULL, ...) {
         stop("'planned_beeps' must be a vector of non-negative whole numbers ",
              "without missing values.", call. = FALSE)
       }
+      if (any(diff(sort(unique(args$planned_beeps))) != 1)) {
+        stop("'planned_beeps' must not contain gaps (e.g., use 1:5 instead of ",
+             "c(1, 2, 3, 5)).", call. = FALSE)
+      }
       if (!all(beeps %in% args$planned_beeps)) {
         stop("'data' contains beeps that are not part of 'planned_beeps'.",
              call. = FALSE)

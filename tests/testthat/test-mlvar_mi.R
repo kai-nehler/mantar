@@ -164,6 +164,20 @@ test_that("mlvar_impute() works in long format with passive lags", {
   expect_equal(internal$A_lag1, expected_lag)
 })
 
+test_that("mlvar_impute() uses character auxiliary variables as predictors", {
+  testthat::skip_if_not_installed("mice")
+  dat <- make_esm_data()
+  dat$group <- ifelse(dat$age > 45, "old", "young")
+
+  # Without the conversion to a factor, mice logs the variable as constant
+  imp <- mlvar_impute(dat, idvar = "ID", beepvar = "beep",
+                      network_vars = c("A", "B"), auxiliary_vars = "group",
+                      nimp = 2, maxit = 1, imp_format = "wide", seed = 1901)
+
+  expect_null(imp$mids$loggedEvents)
+  expect_true(all(imp$predictor_matrix[imp$imp_method != "", "group"] == 1))
+})
+
 test_that("mlvar_impute() ignores imp_method in long format with a warning", {
   testthat::skip_if_not_installed("mice")
   testthat::skip_if_not_installed("pan")
@@ -232,6 +246,13 @@ test_that("errors in mlvar_impute() work", {
     fixed = TRUE
   )
 
+  expect_error(
+    run(data = dat, idvar = "ID", beepvar = "beep", network_vars = c("A", "B"),
+        planned_beeps = c(1:5, 7)),
+    "'planned_beeps' must not contain gaps",
+    fixed = TRUE
+  )
+
   # Auxiliary variables must be constant within persons
   dat_aux <- dat
   dat_aux$age[1] <- 99
@@ -247,6 +268,14 @@ test_that("errors in mlvar_impute() work", {
     run(data = dat, idvar = "ID", beepvar = "beep", network_vars = c("A", "B"),
         window = 0),
     "'window' must be a single positive integer.",
+    fixed = TRUE
+  )
+
+  # Occasion without any observed value in wide format
+  expect_error(
+    run(data = dat, idvar = "ID", beepvar = "beep", network_vars = c("A", "B"),
+        planned_beeps = 1:6),
+    "Affected occasion(s): 6. Use imp_format = 'long' instead.",
     fixed = TRUE
   )
 
